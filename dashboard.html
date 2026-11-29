@@ -76,6 +76,41 @@
   .task-add input{padding:7px 10px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;font-size:13px}
   .field-row{display:flex;gap:10px}
   .field-row > div{flex:1;min-width:0}
+  /* 次のリーダーMTG */
+  .mtg{background:#fff;border:1.5px solid var(--indigo);border-radius:12px;padding:12px 16px}
+  .mtg h3{font-size:12.5px;font-weight:800;color:var(--ink-mid);margin:10px 0 4px}
+  .mtg h3:first-child{margin-top:0}
+  .mtg-row{display:flex;gap:8px;align-items:flex-start;padding:5px 0;font-size:13px;border-bottom:1px dashed var(--border)}
+  .mtg-row:last-child{border-bottom:none}
+  .mtg-row .tx{flex:1}
+  .mtg-row.done .tx{color:var(--ink-light);text-decoration:line-through}
+  .mtg-row input[type=checkbox]{margin-top:3px;width:16px;height:16px}
+  /* 決めること（イベントごとのカード） */
+  .plans{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:10px}
+  .plan{background:#fff;border:1px solid var(--border);border-radius:12px;padding:12px 14px}
+  .plan-h{display:flex;gap:8px;align-items:flex-start;margin-bottom:8px}
+  .plan-h .c-title{flex:1;min-width:0}
+  .plan-h .due{font-size:11px;color:var(--ink-mid)}
+  .pl{display:grid;grid-template-columns:72px 1fr;gap:4px 8px;padding:5px 0;border-top:1px solid var(--border);font-size:13px;align-items:baseline}
+  .pl .k{font-size:11.5px;font-weight:800;color:var(--ink-mid)}
+  .pl .sp{display:flex;flex-wrap:wrap;gap:0 6px;align-items:baseline;margin-bottom:2px}
+  .pl .pg{font-size:11.5px;font-weight:700;color:var(--ink-mid)}
+  .pl .ow{font-size:11.5px;color:var(--ink-mid)}
+  .pl.clickable{cursor:pointer}
+  .pl.clickable:hover{background:#F7FAFD}
+  /* 決めることの窓 */
+  .pm-sec{border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+  .pm-sec > .k{font-size:12.5px;font-weight:800;margin-bottom:6px}
+  .pm-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+  .pm-row input{padding:7px 10px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;font-size:13px;min-width:0}
+  .pm-row .w1{flex:1 1 130px}
+  .pm-row .w2{flex:2 1 160px}
+  .stsel{display:inline-flex;border:1.5px solid var(--border);border-radius:8px;overflow:hidden;flex-shrink:0}
+  .stsel label{padding:6px 9px;font-size:12px;font-weight:700;color:var(--ink-mid);cursor:pointer}
+  .stsel input{display:none}
+  .stsel label:has(input:checked){background:var(--indigo);color:#fff}
+  .sp-row{border-top:1px dashed var(--border);padding-top:6px}
+  .sp-row:first-child{border-top:none;padding-top:0}
   @media (max-width:760px){
     .dhead{display:none}
     .drow{grid-template-columns:1fr 1fr !important;gap:6px 12px}
@@ -106,11 +141,21 @@
   <div class="login-note" id="test-note" style="display:none">🧪 テスト中：いまはログインしなくても、実行委員長・新入会の方のお名前・宿題まで見られます。入力・編集は <a href="login.html?next=dashboard.html">ログイン</a>（編集者以上）してから。</div>
   <div class="login-note" id="login-note" style="display:none">🔒 実行委員長・副実行委員長、新入会の方のお名前、今週の宿題は、ログインすると表示されます。 <a href="login.html?next=dashboard.html">ログイン</a></div>
 
+  <div class="sec" id="mtg-sec" style="display:none">
+    <div class="sec-h"><span class="t" id="mtg-title">📋 次のリーダーMTG</span><span class="s">決まっていないことは下の「決めること」から自動で拾います</span></div>
+    <div class="mtg" id="mtg"></div>
+  </div>
+
   <div class="tiles" id="tiles"><div class="loading">読み込み中...</div></div>
 
   <div class="sec">
     <div class="sec-h"><span class="t">⚠ 要注意</span><span class="s">期間内のイベントで、手当てが要るもの（自動で拾います）</span></div>
     <div id="alerts"></div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="t">決めること（会場・実行委員長・演者）</span><span class="s">✕ 未定／◐ 調整中／● 確定。期限を過ぎて決まっていないものに ! 。確定した会場・演者はイベントのページに出ます</span></div>
+    <div id="plans"><div class="loading">読み込み中...</div></div>
   </div>
 
   <div class="sec">
@@ -165,6 +210,38 @@
   </div>
 </div>
 
+<!-- 決めること（会場・実行委員長・演者） -->
+<div class="modal-ov" id="plModal">
+  <div class="modal">
+    <div class="modal-title" id="plModalTitle">決めること</div>
+    <input type="hidden" id="pl-id">
+    <div class="pm-sec" id="pl-sec-venue">
+      <div class="k">会場</div>
+      <div class="pm-row"><span class="stsel" data-st="venue"></span>
+        <input class="w2" id="pl-venue" placeholder="会場名（調整中なら候補）">
+        <input class="w1" id="pl-venue-owner" placeholder="調整している人"></div>
+    </div>
+    <div class="pm-sec" id="pl-sec-chair">
+      <div class="k">実行委員長</div>
+      <div class="pm-row"><span class="stsel" data-st="chair"></span>
+        <input class="w2" id="pl-chair" placeholder="名前（調整中なら候補）">
+        <input class="w1" id="pl-chair-owner" placeholder="調整している人"></div>
+      <div class="pm-row"><input class="w2" id="pl-vice" placeholder="副実行委員長（いれば）"></div>
+    </div>
+    <div class="pm-sec" id="pl-sec-speakers">
+      <div class="k">演者</div>
+      <div id="pl-speakers"></div>
+      <button class="btn btn-outline btn-sm" id="pl-sp-add" type="button">＋ 演者を足す</button>
+    </div>
+    <datalist id="programs"></datalist>
+    <div class="hint" style="margin:-2px 0 12px">「確定」にした会場と演者（演目・名前）は、イベントのページに出ます。調整中の候補と調整している人は、このダッシュボードだけに出ます。</div>
+    <div class="modal-btns">
+      <button class="btn btn-outline" id="plCancel">キャンセル</button>
+      <button class="btn btn-primary" id="plSave">保存する</button>
+    </div>
+  </div>
+</div>
+
 <!-- 新入会の方の編集 -->
 <div class="modal-ov" id="nmModal">
   <div class="modal">
@@ -201,6 +278,13 @@
   const KP_ALERT_DAYS = 45;       // 開催まで何日を切ったら「K-PORTAL 未掲載」を要注意に出すか
   const APPLY_ALERT_DAYS = 30;    // 開催まで何日を切ったら「目標まであと◯名」を要注意に出すか
   const CHAIR_TYPES = ['特別講演in広島', '全体MTGin広島', '定例会in広島', '近未来in広島', '交流会in広島'];   // 委員長を置く種別（仮）
+  // 会場・実行委員長・演者を決める種別（USER 2026-11-29）と、決める期限＝開催の何か月前か
+  //   特別講演は始動日（2か月前、USER）。全体MTG・ランチMTGは仮に1か月前
+  const PLAN_TYPES = { '特別講演in広島': 2, '全体MTGin広島': 1, 'ランチMTGin広島': 1 };
+  const PROGRAMS = ['講演', '会員発表', '4つの柱【人閥形成】'];   // 演目の候補（自由入力もできる）
+  const MTG_DAYS = 92;            // 次のリーダーMTGに「決まっていないこと」を出す範囲（開催まで何日）
+  // 手元の試し用：localhost で ?dummy を付けると、名前をダミーにして保存しない（本番の名前を出さずに画面を確かめる）
+  const DUMMY = ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('dummy');
 
   let me = null, editor = false;
   let events = [], staff = {}, members = [], tasks = [], pub = null;
@@ -231,6 +315,7 @@
     me = await optionalAuth();
     editor = canEdit(me);
     renderTopbar(me, 'dashboard');
+    if (DUMMY) { me = me || { uid: 'dummy' }; editor = true; }
     if (editor) document.getElementById('req-link').style.display = 'inline-block';
     if (DASHBOARD_OPEN) document.getElementById('test-note').style.display = 'block';
     else if (!me) document.getElementById('login-note').style.display = 'block';
@@ -252,8 +337,9 @@
       try { const t = await getDocs(collection(db, 'mtTasks')); tasks = t.docs.map(d => ({ id: d.id, ...d.data() })); } catch (e) { tasks = []; }
     }
     if (editor || DASHBOARD_OPEN) {
-      try { const m = await getDocs(collection(db, 'newMembers')); members = m.docs.map(d => ({ id: d.id, ...d.data() })); if (editor) await syncPublicSummary(); } catch (e) { members = []; }
+      try { const m = await getDocs(collection(db, 'newMembers')); members = m.docs.map(d => ({ id: d.id, ...d.data() })); if (editor && !DUMMY) await syncPublicSummary(); } catch (e) { members = []; }
     }
+    if (DUMMY) fillDummy();
     renderAll();
   }
 
@@ -267,8 +353,10 @@
   function renderAll() {
     const hiro = events.filter(ev => isHiroshima(ev) && inRange(ev));
     const nat = events.filter(ev => !isHiroshima(ev) && inRange(ev));
+    renderMeeting();
     renderTiles(hiro);
     renderAlerts(hiro);
+    renderPlans(hiro.filter(isPlanType));
     renderHiro(hiro);
     renderNat(nat);
     renderNewMembers();
@@ -310,7 +398,13 @@
         out.push([left, `${name}：目標まで あと${g - ev.apps.total}名`, `申込 ${ev.apps.total}／目標 ${g}`]);
     });
     // 実行委員長が未定のイベントは1行にまとめる（日付を押すとイベントのページへ）
-    const noChair = hiro.filter(ev => CHAIR_TYPES.includes(ev.eventType) && !(staff[ev.id]?.chair));
+    // （会場・実行委員長・演者を決める種別は、下の「期限を過ぎて決まっていない」で出す）
+    const noChair = hiro.filter(ev => CHAIR_TYPES.includes(ev.eventType) && !isPlanType(ev) && !(staff[ev.id]?.chair));
+    if (me || DASHBOARD_OPEN) hiro.filter(isPlanType).forEach(ev => {
+      const open = openItems(ev);
+      if (open.length && deadlineOf(ev) < today0())
+        out.push([daysUntil(ev._d), `<a href="event.html?id=${ev.id}">${md(ev._d)} ${esc(ev.title)}</a>：期限（${md(deadlineOf(ev))}）を過ぎて決まっていない`, open.map(o => esc(o)).join('・')]);
+    });
     if ((me || DASHBOARD_OPEN) && noChair.length)
       out.push([daysUntil(noChair[0]._d), `実行委員長が未定：${noChair.length}件`,
         noChair.map(ev => `<a href="event.html?id=${ev.id}">${md(ev._d)} ${esc(ev.eventType.replace('in広島', ''))}</a>`).join('　')]);
@@ -319,6 +413,258 @@
     document.getElementById('alerts').innerHTML = out.length
       ? `<div class="alerts">${out.map(([, t, w]) => `<div class="alert"><span class="i">!</span><div>${t}${w ? `<div class="w">${w}</div>` : ''}</div></div>`).join('')}</div>`
       : `<div class="ok-line">✓ 期間内に手当てが要るものはありません</div>`;
+  }
+
+  // ── 決めること（会場・実行委員長・演者）──
+  // 状態：'' 未定／'adj' 調整中／'ok' 確定
+  //   会場：確定の中身は events.location（イベントのページと同じ値）。調整中の候補・調整している人は eventStaff
+  //   実行委員長：確定は eventStaff.chair（今までの欄）。調整中の候補は chairCand
+  //   演者：eventStaff.speakers [{ program, name, st, owner }]。確定の行だけ events.speakers に写す（公開）
+  const isPlanType = ev => ev.eventType in PLAN_TYPES;
+  const ST_LABEL = { '': '✕ 未定', adj: '◐ 調整中', ok: '● 確定' };
+  const vagueVenue = v => !v || /未定|調整|決まり次第|検討/.test(v);   // 「場所は決まり次第お知らせ」なども未定とみなす
+  function deadlineOf(ev) {
+    // 月末の日は、前の月にその日が無ければ月末にそろえる（3/31 の1か月前＝2/28）
+    const y = ev._d.getFullYear(), m = ev._d.getMonth() - PLAN_TYPES[ev.eventType];
+    return new Date(y, m, Math.min(ev._d.getDate(), new Date(y, m + 1, 0).getDate()));
+  }
+  function planOf(ev) {
+    const s = staff[ev.id] || {};
+    const venueSt = s.venueSt !== undefined ? s.venueSt : (vagueVenue(ev.location) ? '' : 'ok');
+    return {
+      venue: venueSt === 'ok' ? { st: 'ok', name: ev.location || '' } : { st: venueSt, name: s.venueCand || '', owner: s.venueOwner || '' },
+      chair: s.chair ? { st: 'ok', name: s.chair } : { st: s.chairSt === 'adj' ? 'adj' : '', name: s.chairCand || '', owner: s.chairOwner || '' },
+      vice: s.vice || '',
+      speakers: s.speakers || [],
+    };
+  }
+  // 決まっていない項目の言葉（要注意・次のリーダーMTG で使う）
+  function openItems(ev) {
+    const p = planOf(ev), out = [];
+    const one = (k, x) => { if (x.st !== 'ok') out.push(`${k} ${x.st === 'adj' ? '調整中' + (x.owner ? `（${x.owner}）` : '') : '未定'}`); };
+    one('会場', p.venue);
+    one('実行委員長', p.chair);
+    if (!p.speakers.length) out.push('演者 未定');
+    p.speakers.forEach(sp => one(`演者（${sp.program || '演目未定'}）`, sp));
+    return out;
+  }
+  function stChip(st, late) {
+    const cls = st === 'ok' ? 'ok' : st === 'adj' ? 'mid' : (late ? 'warn' : 'no');
+    return `<span class="st ${cls}">${late && st !== 'ok' ? '! ' : ''}${ST_LABEL[st || '']}</span>`;
+  }
+  function itemHtml(x, late) {
+    if (x.st === 'ok') return `${stChip('ok')} ${esc(x.name)}`;
+    return `${stChip(x.st, late)}${x.name ? ` <span class="ow">候補 ${esc(x.name)}</span>` : ''}${x.st === 'adj' && x.owner ? ` <span class="ow">担当 ${esc(x.owner)}</span>` : ''}`;
+  }
+
+  function renderPlans(rows) {
+    const el = document.getElementById('plans');
+    if (!me && !DASHBOARD_OPEN) { el.innerHTML = '<div class="ok-line"><span class="lock">🔒 ログインすると表示されます</span></div>'; return; }
+    if (!rows.length) { el.innerHTML = '<div class="empty">期間内に特別講演・全体MTG・ランチMTGはありません</div>'; return; }
+    el.innerHTML = `<div class="plans">${rows.map(ev => {
+      const p = planOf(ev), dl = deadlineOf(ev), late = dl < today0();
+      const left = daysUntil(ev._d);
+      const click = editor ? ' clickable' : '';
+      const sps = p.speakers.length
+        ? p.speakers.map(sp => `<div class="sp"><span class="pg">${esc(sp.program || '演目未定')}</span>${itemHtml(sp, late)}</div>`).join('')
+        : stChip('', late);
+      return `<div class="plan">
+        <div class="plan-h">
+          <div class="c-title"><div class="b">${eventTypeBadge(ev.eventType)}<span class="due">${md(ev._d)}・${left === 0 ? '本日' : 'あと' + left + '日'}</span></div>
+            <a href="event.html?id=${ev.id}">${esc(ev.title)}</a>
+            <div class="due">期限 ${md(dl)}${late ? '（過ぎています）' : ''}</div></div>
+          ${editor ? `<button class="icon-btn" data-plan="${ev.id}" title="入れる">✎</button>` : ''}
+        </div>
+        <div class="pl${click}" data-plan="${ev.id}" data-sec="venue"><span class="k">会場</span><div>${itemHtml(p.venue, late)}</div></div>
+        <div class="pl${click}" data-plan="${ev.id}" data-sec="chair"><span class="k">実行委員長</span><div>${itemHtml(p.chair, late)}${p.vice ? ` <span class="ow">副 ${esc(p.vice)}</span>` : ''}</div></div>
+        <div class="pl${click}" data-plan="${ev.id}" data-sec="speakers"><span class="k">演者</span><div>${sps}</div></div>
+      </div>`;
+    }).join('')}</div>`;
+    if (editor) el.querySelectorAll('[data-plan]').forEach(b => b.onclick = () => openPlModal(b.dataset.plan, b.dataset.sec));
+  }
+
+  // ── 決めることの窓（editor）──
+  const plModal = document.getElementById('plModal');
+  document.getElementById('programs').innerHTML = PROGRAMS.map(p => `<option value="${escAttr(p)}">`).join('');
+  let stSeq = 0;
+  function stSelHtml(st) {
+    const n = 'st' + (++stSeq);
+    return ['', 'adj', 'ok'].map(v => `<label><input type="radio" name="${n}" value="${v}" ${(st || '') === v ? 'checked' : ''}>${ST_LABEL[v]}</label>`).join('');
+  }
+  const stVal = box => box.querySelector('input:checked')?.value || '';
+  // 調整している人の欄は「調整中」のときだけ出す
+  function bindOwner(box, ownerEl) {
+    const sync = () => { ownerEl.style.display = stVal(box) === 'adj' ? '' : 'none'; };
+    box.querySelectorAll('input').forEach(r => r.onchange = sync); sync();
+  }
+  function spRowHtml(sp = {}) {
+    return `<div class="sp-row">
+      <div class="pm-row"><input class="w1 sp-prog" list="programs" placeholder="演目（講演・会員発表など）" value="${escAttr(sp.program)}">
+        <input class="w1 sp-name" placeholder="名前（調整中なら候補）" value="${escAttr(sp.name)}">
+        <button type="button" class="icon-btn sp-del" title="この行を消す">×</button></div>
+      <div class="pm-row"><span class="stsel sp-st">${stSelHtml(sp.st)}</span><input class="w1 sp-owner" placeholder="調整している人" value="${escAttr(sp.owner)}"></div>
+    </div>`;
+  }
+  function addSpRow(sp) {
+    const wrap = document.getElementById('pl-speakers');
+    wrap.insertAdjacentHTML('beforeend', spRowHtml(sp));
+    const row = wrap.lastElementChild;
+    bindOwner(row.querySelector('.sp-st'), row.querySelector('.sp-owner'));
+    row.querySelector('.sp-del').onclick = () => row.remove();
+    return row;
+  }
+  function openPlModal(id, sec) {
+    const ev = events.find(e => e.id === id);
+    const p = planOf(ev);
+    document.getElementById('plModalTitle').textContent = `${md(ev._d)} ${ev.title}`;
+    document.getElementById('pl-id').value = id;
+    const vBox = plModal.querySelector('[data-st=venue]'), cBox = plModal.querySelector('[data-st=chair]');
+    vBox.innerHTML = stSelHtml(p.venue.st); cBox.innerHTML = stSelHtml(p.chair.st);
+    document.getElementById('pl-venue').value = p.venue.name;
+    document.getElementById('pl-venue-owner').value = p.venue.owner || '';
+    document.getElementById('pl-chair').value = p.chair.name;
+    document.getElementById('pl-chair-owner').value = p.chair.owner || '';
+    document.getElementById('pl-vice').value = p.vice;
+    bindOwner(vBox, document.getElementById('pl-venue-owner'));
+    bindOwner(cBox, document.getElementById('pl-chair-owner'));
+    document.getElementById('pl-speakers').innerHTML = '';
+    p.speakers.forEach(sp => addSpRow(sp));
+    if (!p.speakers.length) addSpRow({ program: ev.eventType === '特別講演in広島' ? '講演' : '' });
+    plModal.classList.add('open');
+    const target = document.getElementById('pl-sec-' + (sec || 'venue'));
+    if (sec) { target.scrollIntoView({ block: 'nearest' }); target.querySelector('input[type=text], input:not([type])')?.focus(); }
+  }
+  document.getElementById('pl-sp-add').onclick = () => addSpRow({}).querySelector('.sp-prog').focus();
+  document.getElementById('plCancel').onclick = () => plModal.classList.remove('open');
+  document.getElementById('plSave').onclick = async () => {
+    const id = document.getElementById('pl-id').value;
+    const ev = events.find(e => e.id === id);
+    const val = k => document.getElementById(k).value.trim();
+    const venueSt = stVal(plModal.querySelector('[data-st=venue]'));
+    const chairSt = stVal(plModal.querySelector('[data-st=chair]'));
+    if (venueSt === 'ok' && !val('pl-venue')) { showToast('確定にするときは会場名を入れてください'); return; }
+    if (chairSt === 'ok' && !val('pl-chair')) { showToast('確定にするときは実行委員長の名前を入れてください'); return; }
+    const speakers = [...document.querySelectorAll('#pl-speakers .sp-row')].map(r => {
+      const st = stVal(r.querySelector('.sp-st'));
+      return { program: r.querySelector('.sp-prog').value.trim(), name: r.querySelector('.sp-name').value.trim(), st, owner: st === 'adj' ? r.querySelector('.sp-owner').value.trim() : '' };
+    }).filter(sp => sp.program || sp.name || sp.st);   // 何も入れていない行は捨てる
+    if (speakers.some(sp => sp.st === 'ok' && !sp.name)) { showToast('確定にする演者は名前を入れてください'); return; }
+    const st = {
+      venueSt, venueCand: venueSt === 'ok' ? '' : val('pl-venue'), venueOwner: venueSt === 'adj' ? val('pl-venue-owner') : '',
+      chair: chairSt === 'ok' ? val('pl-chair') : '', chairSt, chairCand: chairSt === 'ok' ? '' : val('pl-chair'), chairOwner: chairSt === 'adj' ? val('pl-chair-owner') : '',
+      vice: val('pl-vice'), speakers,
+    };
+    // イベントのページに出す分（確定した会場・演者だけ）。変わったときだけ書く
+    const upd = {};
+    const loc = venueSt === 'ok' ? val('pl-venue') : (vagueVenue(ev.location) ? ev.location || '' : '');
+    if (loc !== (ev.location || '')) upd.location = loc;
+    const pubSp = speakers.filter(sp => sp.st === 'ok').map(sp => ({ program: sp.program, name: sp.name }));
+    if (JSON.stringify(pubSp) !== JSON.stringify(ev.speakers || [])) upd.speakers = pubSp;
+    const btn = document.getElementById('plSave');
+    btn.disabled = true; btn.textContent = '保存中...';
+    try {
+      if (DUMMY) { staff[id] = { ...(staff[id] || {}), ...st }; Object.assign(ev, upd); renderAll(); }
+      else {
+        if (Object.keys(upd).length) await updateDoc(doc(db, 'events', id), upd);
+        await setDoc(doc(db, 'eventStaff', id), { ...st, updatedAt: serverTimestamp(), updatedBy: me.uid }, { merge: true });
+        await load();
+      }
+      plModal.classList.remove('open');
+      showToast(DUMMY ? 'ダミー：画面だけ変えました（保存はしていません）' : '保存しました');
+    } catch (e) { showToast('保存に失敗しました：' + e.message); }
+    btn.disabled = false; btn.textContent = '保存する';
+  };
+
+  // ── 次のリーダーMTG（毎週木曜）──
+  //   ① 決まっていないこと：決めることから自動（開催まで MTG_DAYS 日以内、または期限切れ）
+  //   ② 議題：手入力（mtTasks の kind:'agenda'。話したらチェック）
+  //   ③ 宿題：今週の宿題の未完了
+  const isAgenda = t => t.kind === 'agenda';
+  function nextThursday() {
+    const t = today0();
+    return new Date(t.getFullYear(), t.getMonth(), t.getDate() + (4 - t.getDay() + 7) % 7);
+  }
+  function renderMeeting() {
+    const sec = document.getElementById('mtg-sec');
+    if (!me && !DASHBOARD_OPEN) { sec.style.display = 'none'; return; }
+    sec.style.display = 'block';
+    const mt = nextThursday();
+    document.getElementById('mtg-title').textContent = `📋 次のリーダーMTG　${md(mt)}${daysUntil(mt) === 0 ? ' 本日' : ''}`;
+    const undecided = events.filter(ev => isHiroshima(ev) && isPlanType(ev) && ev._d && daysUntil(ev._d) >= 0
+        && (daysUntil(ev._d) <= MTG_DAYS || deadlineOf(ev) < today0()))
+      .map(ev => ({ ev, open: openItems(ev) })).filter(x => x.open.length);
+    const cutoff = new Date(today0() - 7 * DAY);
+    const agenda = tasks.filter(t => isAgenda(t) && (!t.done || (toDate(t.doneAt) || new Date()) >= cutoff))
+      .sort((a, b) => ((!!a.done) - (!!b.done)) || (toDate(a.createdAt) || 0) - (toDate(b.createdAt) || 0));
+    const hw = tasks.filter(t => !isAgenda(t) && !t.done);
+    const hwLate = hw.filter(t => t.due && ymdDate(t.due) < today0()).length;
+    const el = document.getElementById('mtg');
+    el.innerHTML = `
+      <h3>① 決まっていないこと（${undecided.length}件）</h3>
+      ${undecided.length ? undecided.map(({ ev, open }) => {
+        const late = deadlineOf(ev) < today0();
+        return `<div class="mtg-row"><div class="tx"><a class="link-s" href="event.html?id=${ev.id}">${md(ev._d)} ${esc(ev.eventType.replace('in広島', ''))}</a>
+          ：${open.map(esc).join('・')}
+          <span class="upd">（期限 ${md(deadlineOf(ev))}${late ? ' <span class="st warn">! 過ぎています</span>' : ''}）</span></div>
+          ${editor ? `<button class="btn btn-outline btn-sm" data-plan="${ev.id}">入れる</button>` : ''}</div>`;
+      }).join('') : '<div class="mtg-row"><div class="tx muted">✓ 3か月以内の特別講演・全体MTG・ランチMTGは、会場・実行委員長・演者がすべて確定しています</div></div>'}
+      <h3>② 議題</h3>
+      ${agenda.length ? agenda.map(t => `<div class="mtg-row ${t.done ? 'done' : ''}">
+          <input type="checkbox" data-agenda="${t.id}" ${t.done ? 'checked' : ''} ${editor ? '' : 'disabled'} title="話したらチェック">
+          <div class="tx">${esc(t.text)}${t.who ? ` <span class="upd">（${esc(t.who)}）</span>` : ''}</div>
+          ${editor ? `<button class="icon-btn" data-agenda-del="${t.id}" title="削除">×</button>` : ''}</div>`).join('')
+        : '<div class="mtg-row"><div class="tx muted">議題はまだありません</div></div>'}
+      ${editor ? `<div class="task-add" style="margin:6px -16px -12px;border-radius:0 0 12px 12px">
+          <input id="ag-text" placeholder="議題" style="flex:3;min-width:180px">
+          <input id="ag-who" placeholder="出した人" style="flex:1;min-width:90px">
+          <button class="btn btn-primary btn-sm" id="ag-add">議題を足す</button></div>` : ''}
+      <h3>③ 前回の宿題</h3>
+      <div class="mtg-row"><div class="tx">${hw.length ? `未完了 ${hw.length}件${hwLate ? ` <span class="st warn">! 期限切れ ${hwLate}件</span>` : ''}` : '✓ 未完了の宿題はありません'}
+        <a class="link-s" href="#task-sec" style="margin-left:6px">今週の宿題へ</a></div></div>`;
+    if (editor) {
+      el.querySelectorAll('[data-plan]').forEach(b => b.onclick = () => openPlModal(b.dataset.plan, null));
+      el.querySelectorAll('[data-agenda]').forEach(c => c.onchange = () => saveTask(c.dataset.agenda, { done: c.checked, doneAt: c.checked ? serverTimestamp() : null }));
+      el.querySelectorAll('[data-agenda-del]').forEach(b => b.onclick = () => {
+        if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = '削除?'; setTimeout(() => { b.dataset.armed = ''; b.textContent = '×'; }, 3000); return; }
+        saveTask(b.dataset.agendaDel, null);
+      });
+      document.getElementById('ag-add').onclick = () => {
+        const text = document.getElementById('ag-text').value.trim();
+        if (!text) { showToast('議題を入れてください'); return; }
+        addTask({ kind: 'agenda', text, who: document.getElementById('ag-who').value.trim(), done: false });
+      };
+    }
+  }
+  // 議題・宿題の書き込み（ダミーのときは画面だけ）
+  async function saveTask(id, data) {
+    try {
+      if (DUMMY) { tasks = data ? tasks.map(t => t.id === id ? { ...t, ...data, doneAt: data.done ? new Date() : null } : t) : tasks.filter(t => t.id !== id); renderAll(); return; }
+      if (data) await updateDoc(doc(db, 'mtTasks', id), data); else await deleteDoc(doc(db, 'mtTasks', id));
+      await load();
+    } catch (e) { showToast('保存に失敗しました：' + e.message); }
+  }
+  async function addTask(data) {
+    try {
+      if (DUMMY) { tasks.push({ id: 'd' + Date.now(), ...data, createdAt: new Date() }); renderAll(); return; }
+      await addDoc(collection(db, 'mtTasks'), { ...data, createdAt: serverTimestamp(), createdBy: me.uid });
+      await load();
+    } catch (e) { showToast('保存に失敗しました：' + e.message); }
+  }
+
+  // ── 手元の試し用のダミー（localhost?dummy のときだけ）──
+  function fillDummy() {
+    const pats = [
+      { venueSt: 'ok', chair: 'ダミー一郎', vice: 'ダミー二郎', speakers: [{ program: '講演', name: 'ダミー講師', st: 'ok' }, { program: '会員発表', name: 'ダミー三郎', st: 'adj', owner: 'ダミー一郎' }] },
+      { venueSt: 'adj', venueCand: 'ダミーホテル', venueOwner: 'ダミー四郎', chairSt: 'adj', chairCand: 'ダミー五郎', chairOwner: 'ダミー六郎', speakers: [] },
+      {},
+    ];
+    staff = {};
+    events.filter(isPlanType).forEach((ev, i) => { staff[ev.id] = { ...pats[i % 3] }; });
+    tasks = [
+      { id: 'a1', kind: 'agenda', text: 'ダミー議題：ランチMTGの日程', who: 'ダミー一郎', done: false, createdAt: new Date() },
+      { id: 't1', text: 'ダミー宿題', who: 'ダミー二郎', due: '2026-11-20', done: false },
+    ];
+    members = [];
   }
 
   // ── 広島イベント ──
@@ -417,6 +763,7 @@
   }
   document.getElementById('emCancel').onclick = () => evModal.classList.remove('open');
   document.getElementById('emSave').onclick = async () => {
+    if (DUMMY) { showToast('ダミー：保存しません'); return; }
     const id = document.getElementById('em-id').value;
     const ev = events.find(e => e.id === id);
     const btn = document.getElementById('emSave');
@@ -525,6 +872,7 @@
   }
   document.getElementById('nmCancel').onclick = () => nmModal.classList.remove('open');
   document.getElementById('nmSave').onclick = async () => {
+    if (DUMMY) { showToast('ダミー：保存しません'); return; }
     const id = document.getElementById('nm-id').value;
     const name = document.getElementById('nm-name').value.trim();
     const joinedAt = document.getElementById('nm-joined').value;
@@ -541,6 +889,7 @@
     } catch (e) { showToast('保存に失敗しました：' + e.message); }
   };
   document.getElementById('nmDelete').onclick = async () => {
+    if (DUMMY) { showToast('ダミー：保存しません'); return; }
     const id = document.getElementById('nm-id').value;
     const b = document.getElementById('nmDelete');
     if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'もう一度押すと削除'; setTimeout(() => { b.dataset.armed = ''; b.textContent = '削除'; }, 3000); return; }
@@ -555,7 +904,7 @@
     sec.style.display = 'block';
     const cutoff = new Date(today0() - 14 * DAY);
     const rows = tasks
-      .filter(t => !t.done || (toDate(t.doneAt) || new Date()) >= cutoff)
+      .filter(t => !isAgenda(t) && (!t.done || (toDate(t.doneAt) || new Date()) >= cutoff))
       .sort((a, b) => ((!!a.done) - (!!b.done)) || (a.due || '9999').localeCompare(b.due || '9999'));
     const el = document.getElementById('tasks');
     el.innerHTML = (rows.length ? rows.map(t => {
@@ -572,22 +921,16 @@
         <input id="tk-who" placeholder="誰が" style="flex:1;min-width:90px">
         <input id="tk-due" type="date" style="flex:1;min-width:130px">
         <button class="btn btn-primary btn-sm" id="tk-add">追加</button></div>` : '');
-    el.querySelectorAll('[data-task]').forEach(c => c.onchange = async () => {
-      try { await updateDoc(doc(db, 'mtTasks', c.dataset.task), { done: c.checked, doneAt: c.checked ? serverTimestamp() : null }); await load(); }
-      catch (e) { showToast('保存に失敗しました：' + e.message); }
-    });
+    el.querySelectorAll('[data-task]').forEach(c => c.onchange = () => saveTask(c.dataset.task, { done: c.checked, doneAt: c.checked ? serverTimestamp() : null }));
     el.querySelectorAll('[data-task-del]').forEach(b => b.onclick = async () => {
       if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = '削除?'; setTimeout(() => { b.dataset.armed = ''; b.textContent = '×'; }, 3000); return; }
-      try { await deleteDoc(doc(db, 'mtTasks', b.dataset.taskDel)); await load(); } catch (e) { showToast('削除に失敗しました：' + e.message); }
+      saveTask(b.dataset.taskDel, null);
     });
     const add = document.getElementById('tk-add');
     if (add) add.onclick = async () => {
       const text = document.getElementById('tk-text').value.trim();
       if (!text) { showToast('「何を」を入れてください'); return; }
-      try {
-        await addDoc(collection(db, 'mtTasks'), { text, who: document.getElementById('tk-who').value.trim(), due: document.getElementById('tk-due').value, done: false, createdAt: serverTimestamp(), createdBy: me.uid });
-        await load();
-      } catch (e) { showToast('保存に失敗しました：' + e.message); }
+      addTask({ text, who: document.getElementById('tk-who').value.trim(), due: document.getElementById('tk-due').value, done: false });
     };
   }
 

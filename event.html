@@ -336,6 +336,7 @@
         </div>
         <div class="meta-row">🗓 ${fmtDateTime(ev.startAt)}${ev.endAt ? ' 〜 ' + fmtDateTime(ev.endAt).split(') ')[1] : ''}</div>
         ${ev.location ? `<div class="meta-row">📍 ${esc(ev.location)}</div>` : ''}
+        ${speakersHtml()}
         ${applyBtnHtml('margin-top:10px')}
       </div>
       ${FEATURES.attendance ? summaryPanelHtml(computeSummary()) : ''}
@@ -367,11 +368,18 @@
     return `<div style="${style}"><a href="${escAttr(ev.applyUrl)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm" style="text-decoration:none">📝 申込（${applySiteName(ev.applyUrl)}）↗</a></div>`;
   }
 
+  // 演者（ダッシュボードの「決めること」で確定にした人だけが events.speakers に入る）
+  function speakersHtml(style = '') {
+    if (!ev.speakers?.length) return '';
+    return `<div class="meta-row" style="${style}">🎤 ${ev.speakers.map(sp => `${sp.program ? esc(sp.program) + '：' : ''}${esc(sp.name)}`).join('　／　')}</div>`;
+  }
+
   // ── 概要タブ ──
   function overviewHtml() {
     return `<div class="card sec">
       <div class="meta-row" style="margin-bottom:8px">🗓 ${fmtDateTime(ev.startAt)}${ev.endAt ? ' 〜 ' + fmtDateTime(ev.endAt) : ''}</div>
       ${ev.location ? `<div class="meta-row" style="margin-bottom:8px">📍 ${esc(ev.location)}</div>` : ''}
+      ${speakersHtml('margin-bottom:8px')}
       ${ev.description ? `<div class="desc">${esc(ev.description)}</div>` : '<div style="font-size:13px;color:var(--ink-light)">内容は未入力です</div>'}
     </div>`;
   }
