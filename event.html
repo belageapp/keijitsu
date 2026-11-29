@@ -25,11 +25,19 @@
   .rs-form{background:#F7FAFD;border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:12px}
   .rs-form input[type=text]{width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:9px;font-family:inherit;font-size:14px;margin-bottom:8px;box-sizing:border-box}
   .rs-part{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
-  .rs-part .l{font-size:12.5px;font-weight:800;color:var(--ink-mid);min-width:44px}
-  .rs-seg{display:inline-flex;border:1.5px solid var(--border);border-radius:9px;overflow:hidden;background:#fff}
-  .rs-seg label{padding:7px 14px;font-size:13.5px;font-weight:700;color:var(--ink-mid);cursor:pointer}
-  .rs-seg input{display:none}
-  .rs-seg label:has(input:checked){background:var(--indigo);color:#fff}
+  .rs-part .l{font-size:13px;font-weight:800;color:var(--ink);min-width:48px}
+  /* ○△× は大きなボタン。選ぶ前はグレー、押すとその色がつく（調整さんに近い見え方） */
+  .rs-seg{display:inline-flex;gap:8px}
+  .rs-seg label{display:flex;flex-direction:column;align-items:center;justify-content:center;width:72px;height:60px;border:2px solid #DDE3EA;border-radius:12px;background:#F1F4F7;color:#A3AFBC;cursor:pointer;transition:.1s;user-select:none}
+  .rs-seg label .s{font-size:24px;font-weight:900;line-height:1.05}
+  .rs-seg label .t{font-size:11.5px;font-weight:800}
+  .rs-seg input{position:absolute;opacity:0;pointer-events:none}
+  .rs-seg label:hover{border-color:#B8C4D0}
+  .rs-seg label.v-yes:has(input:checked){background:#E3F4F1;border-color:#1F9E8A;color:#1F6E63}
+  .rs-seg label.v-maybe:has(input:checked){background:#FFF3D6;border-color:#E0B12E;color:#8A6A00}
+  .rs-seg label.v-no:has(input:checked){background:#FDEDE5;border-color:#E0704A;color:#B2481F}
+  .rs-step{font-size:12px;font-weight:800;color:var(--ink-mid);margin:2px 0 6px}
+  .mk-yes{color:#1F9E8A}.mk-maybe{color:#C99A12}.mk-no{color:#D0603A}
   .rs-row{display:flex;gap:10px;align-items:baseline;padding:8px 2px;border-bottom:1px solid var(--border);font-size:14px}
   .rs-row:last-child{border-bottom:none}
   .rs-row .mk{flex-shrink:0;font-weight:900;min-width:20px}
@@ -185,7 +193,7 @@
     from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
   import { db, storage, auth } from './firebase-config.js';
   import { optionalAuth, renderTopbar, canEdit } from './auth.js?v=1.18.0';
-  import { EVENT_TYPES, eventTypeBadge, INDUSTRIES, industryBadge, OTHER_CATEGORIES, MOBILIZATION_TYPES, eventTypeOptionsInner, eventCategoryBadge, eventCategoryOptionsInner, applySiteName, FEATURES, RSVP_TYPES, RSVP_TWO_PARTS } from './constants.js?v=1.18.0';
+  import { EVENT_TYPES, eventTypeBadge, INDUSTRIES, industryBadge, OTHER_CATEGORIES, MOBILIZATION_TYPES, eventTypeOptionsInner, eventCategoryOptionsInner, applySiteName, FEATURES, RSVP_TYPES, RSVP_TWO_PARTS } from './constants.js?v=1.18.0';
 
   // 種別セレクトを構築
   document.getElementById('ee-type').innerHTML =
@@ -347,7 +355,7 @@
       <div class="card ev-hero">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
           <div>
-            ${(ev.category || ev.eventType) ? `<div style="margin-bottom:6px;display:flex;gap:6px;flex-wrap:wrap">${eventCategoryBadge(ev.category)}${eventTypeBadge(ev.eventType)}</div>` : ''}
+            ${ev.eventType ? `<div style="margin-bottom:6px;display:flex;gap:6px;flex-wrap:wrap">${eventTypeBadge(ev.eventType)}</div>` : ''}
             <h1>${esc(ev.title)}</h1>
           </div>
           ${editable ? `<div style="display:flex;gap:6px;flex-shrink:0">
@@ -434,7 +442,7 @@
     return `出席 ${c.yes}・未定 ${c.maybe}・欠席 ${c.no}`;
   }
   function rsSeg(name, val) {
-    return `<span class="rs-seg">${['yes', 'maybe', 'no'].map(v => `<label><input type="radio" name="${name}" value="${v}" ${val === v ? 'checked' : ''}>${RS_MARK[v]} ${RS_LABEL[v]}</label>`).join('')}</span>`;
+    return `<span class="rs-seg">${['yes', 'maybe', 'no'].map(v => `<label class="v-${v}"><input type="radio" name="${name}" value="${v}" ${val === v ? 'checked' : ''}><span class="s">${RS_MARK[v]}</span><span class="t">${RS_LABEL[v]}</span></label>`).join('')}</span>`;
   }
   function rsvpHtml() {
     const mine = rsvps.find(r => r.id === myUid());
@@ -446,17 +454,20 @@
       <div class="sec-head"><div class="sec-title"><span class="ico">✋</span>出欠</div><div class="rs-count" style="text-align:right">${counts}</div></div>
       <div class="rs-form">
         ${mine ? '<div style="font-size:12px;font-weight:700;color:var(--indigo);margin-bottom:6px">この端末から入れた出欠です。直して「直す」を押してください。</div>' : ''}
+        <div class="rs-step">① お名前</div>
         <input type="text" id="rs-name" maxlength="40" placeholder="お名前" value="${escAttr(mine?.name || lastName)}">
+        <div class="rs-step">② 出られるかを押してください（○出席・△未定・×欠席）</div>
         <div class="rs-part">${two ? '<span class="l">本会</span>' : ''}${rsSeg('rs-main', mine?.main)}</div>
         ${two ? `<div class="rs-part"><span class="l">交流会</span>${rsSeg('rs-social', mine?.social)}</div>` : ''}
-        <input type="text" id="rs-comment" maxlength="100" placeholder="ひとこと（なくても大丈夫です）" value="${escAttr(mine?.comment || '')}">
+        <div class="rs-step">③ ひとこと（なくても大丈夫です）</div>
+        <input type="text" id="rs-comment" maxlength="100" placeholder="例：少し遅れます" value="${escAttr(mine?.comment || '')}">
         <div style="display:flex;gap:8px;align-items:center">
           <button class="btn btn-primary btn-sm" id="rs-send">${mine ? '直す' : '出欠を送る'}</button>
           ${mine ? '<button class="btn btn-outline btn-sm" id="rs-del">取り消す</button>' : ''}
         </div>
       </div>
       ${rsvps.length ? rsvps.map(r => `<div class="rs-row">
-          <span class="mk">${two ? `${RS_MARK[r.main] || '－'}${RS_MARK[r.social] || '－'}` : (RS_MARK[r.main] || '－')}</span>
+          <span class="mk">${[r.main, ...(two ? [r.social] : [])].map(v => `<span class="mk-${v}">${RS_MARK[v] || '－'}</span>`).join('')}</span>
           <div><span class="nm">${esc(r.name)}</span>${r.id === myUid() ? ' <span class="me">あなた</span>' : ''}${r.comment ? `<div class="cm">${esc(r.comment)}</div>` : ''}</div>
           ${canEdit(me) && r.id !== myUid() ? `<button class="x" data-rs-del="${escAttr(r.id)}" title="この行を消す">×</button>` : ''}
         </div>`).join('') : '<div style="font-size:13px;color:var(--ink-light)">まだ出欠はありません</div>'}

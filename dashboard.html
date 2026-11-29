@@ -271,7 +271,7 @@
     from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
   import { db } from './firebase-config.js';
   import { optionalAuth, renderTopbar, canEdit } from './auth.js?v=1.18.0';
-  import { eventTypeBadge, eventCategoryBadge, EVENT_CATEGORIES, EVENT_TYPES, needsKportal, isOnKportal, NEW_MEMBER_STEPS, NEW_MEMBER_DAYS, DASHBOARD_OPEN } from './constants.js?v=1.18.0';
+  import { eventTypeBadge, EVENT_TYPES, needsKportal, isOnKportal, NEW_MEMBER_STEPS, NEW_MEMBER_DAYS, DASHBOARD_OPEN } from './constants.js?v=1.18.0';
 
   const WD = ['日','月','火','水','木','金','土'];
   const DAY = 86400000;
@@ -737,7 +737,7 @@
     return `<div class="c-date"><div class="d">${md(ev._d)}</div><div class="h">${hm(ev._d)}${ev._e ? '–' + hm(ev._e) : '〜'}</div><span class="left">${left === 0 ? '本日' : 'あと' + left + '日'}</span></div>`;
   }
   function titleCell(ev) {
-    return `<div class="c-title"><div class="b">${eventCategoryBadge(ev.category)}${eventTypeBadge(ev.eventType)}</div>
+    return `<div class="c-title"><div class="b">${eventTypeBadge(ev.eventType)}</div>
       <a href="event.html?id=${ev.id}">${esc(ev.title)}</a>
       ${ev.applyUrl ? `<div><a class="link-s" href="${escAttr(ev.applyUrl)}" target="_blank" rel="noopener">申込ページ ↗</a></div>` : ''}</div>`;
   }
