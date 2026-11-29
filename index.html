@@ -16,18 +16,11 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="style.css">
 <style>
-  .cat-head{display:flex;flex-direction:column;gap:2px;padding:12px 16px;background:#F7FAFD;border-bottom:1px solid var(--border);border-top:1px solid var(--border)}
-  .cat-head:first-child{border-top:none}
-  .cat-head .t{font-size:14px;font-weight:800}
-  .cat-head .s{font-size:11px;font-weight:600;color:var(--ink-mid)}
   .month-head{display:flex;align-items:baseline;gap:8px;padding:12px 16px 8px;background:linear-gradient(90deg,#EAF4FC,#F7FAFD);border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
   .month-head:first-child{border-top:none}
   .month-head .y{font-size:12px;font-weight:700;color:var(--ink-mid)}
   .month-head .m{font-size:20px;font-weight:900;color:var(--indigo);letter-spacing:.02em}
   .month-head .n{font-size:11px;font-weight:600;color:var(--ink-light);margin-left:auto}
-  .view-seg{display:inline-flex;border:1.5px solid var(--border);border-radius:20px;overflow:hidden;margin-left:auto}
-  .view-seg div{padding:6px 12px;font-size:12px;font-weight:700;color:var(--ink-mid);cursor:pointer;background:#fff}
-  .view-seg div.active{background:var(--indigo);color:#fff}
   .area-seg{display:inline-flex;border:1.5px solid var(--border);border-radius:20px;overflow:hidden}
   .area-seg div{padding:6px 14px;font-size:13px;font-weight:700;color:var(--ink-mid);cursor:pointer;background:#fff}
   .area-seg div.active{background:var(--indigo);color:#fff}
@@ -119,7 +112,6 @@
     <div class="filter-tab active" data-f="upcoming">開催予定</div>
     <div class="filter-tab" data-f="past">過去</div>
     <div class="filter-tab" data-f="all">すべて</div>
-    <div class="view-seg" id="view-seg"><div class="active" data-v="time">時系列</div><div data-v="cat">分類別</div></div>
   </div>
   <div class="month-strip">
     <div class="month-arrow" id="month-prev">‹</div>
@@ -169,7 +161,7 @@
     from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
   import { db } from './firebase-config.js';
   import { optionalAuth, renderTopbar, canEdit } from './auth.js?v=1.14.0';
-  import { EVENT_TYPES, eventTypeBadge, MOBILIZATION_TYPES, eventTypeOptionsInner, EVENT_CATEGORIES, eventCategory, eventCategoryBadge, eventCategoryOptionsInner, HQ_EVENTS_URL, applySiteName, FEATURES } from './constants.js?v=1.14.0';
+  import { EVENT_TYPES, eventTypeBadge, MOBILIZATION_TYPES, eventTypeOptionsInner, eventCategoryOptionsInner, HQ_EVENTS_URL, applySiteName, FEATURES } from './constants.js?v=1.14.0';
 
   let me = null;
   let allEvents = [];
@@ -180,7 +172,6 @@
   const isHiroshima = ev => ev.category !== 'online' && ((ev.eventType || '').endsWith('in広島') || ev.category === 'exchange' || ev.category === 'learning');
   const inArea = ev => area === 'all' || (area === 'hiro') === isHiroshima(ev);
   let monthFilter = '';
-  let view = 'time';
   let evKw = '';
 
   // 種別セレクトを構築（モーダル用・絞り込み用）
@@ -211,10 +202,6 @@
   }
   setArea(area);
   document.querySelectorAll('#area-seg div').forEach(b => b.onclick = () => { setArea(b.dataset.a); buildTypeFilter(); buildMonthStrip(); render(); });
-  document.querySelectorAll('#view-seg div').forEach(b => b.onclick = () => {
-    document.querySelectorAll('#view-seg div').forEach(x => x.classList.remove('active'));
-    b.classList.add('active'); view = b.dataset.v; render();
-  });
   const monthKey = d => d ? `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}` : '';
   // 月の帯：今月を中心に前後の月を横に並べる（イベントのある月は件数つき）
   const addMonths = (k, n) => { const y = +k.slice(0,4), m = +k.slice(5) - 1 + n; const d = new Date(y, m, 1); return monthKey(d); };
@@ -303,18 +290,7 @@
 
     if (!rows.length) { el.innerHTML = '<div class="empty">該当するイベントはありません</div>'; return; }
 
-    if (view === 'cat') {
-      // 分類別：①→②→③→未分類の順。並びは各分類の中で日付順
-      const groups = [...EVENT_CATEGORIES.map(c => ({ ...c, rows: rows.filter(r => r.category === c.key) })),
-                      { key:'', label:'その他のイベント', sub:'分類が未設定のイベント', rows: rows.filter(r => !eventCategory(r.category)) }]
-                     .filter(g => g.rows.length);
-      el.innerHTML = groups.map(g => `
-        <div class="cat-head" style="${g.color ? `color:${g.color};background:${g.bg}66` : ''}"><span class="t">${g.label}</span><span class="s">${g.sub}</span></div>
-        ${rowsWithFold(g.rows, 'c' + g.key)}`).join('');
-      bindFolds(el);
-      return;
-    }
-    // 時系列（既定）：月ごとに見出しを入れて日付順
+    // 月ごとに見出しを入れて日付順（①②③の分類別の表示は外した、USER 2026-11-29）
     const months = [];
     rows.forEach(r => {
       const k = monthKey(r._d) || 'none';
@@ -361,7 +337,7 @@
       return `<div class="event-item ${past?'ev-past':''}" onclick="location.href='event.html?id=${ev.id}'">
         ${dateBox}
         <div class="ev-main">
-          <div style="margin-bottom:3px;display:flex;gap:6px;flex-wrap:wrap">${eventCategoryBadge(ev.category)}${eventTypeBadge(ev.eventType)}</div>
+          <div style="margin-bottom:3px;display:flex;gap:6px;flex-wrap:wrap">${eventTypeBadge(ev.eventType)}</div>
           <div class="ev-title">${esc(ev.title)}</div>
           <div class="ev-meta">
             ${time ? `<span>🕐 ${time}</span>` : ''}
