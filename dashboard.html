@@ -135,7 +135,7 @@
     <div class="seg" id="range">
       <div data-d="28">4週間</div><div data-d="92">3か月</div><div data-d="183">6か月</div><div class="active" data-d="0">すべて</div>
     </div>
-    <select id="cat" class="sel-cat"></select>
+    <div class="seg" id="area"><div data-a="hiro">広島</div><div data-a="other">その他</div><div data-a="all">すべて</div></div>
     <select id="typ" class="sel-cat"></select>
     </div>
   </div>
@@ -154,17 +154,17 @@
     <div id="alerts"></div>
   </div>
 
-  <div class="sec">
+  <div class="sec" id="sec-plans">
     <div class="sec-h"><span class="t">決めること（会場・実行委員長・演者）</span><span class="s">✕ 未定／◐ 調整中／● 確定。期限を過ぎて決まっていないものに ! 。確定した会場・演者はイベントのページに出ます</span></div>
     <div id="plans"><div class="loading">読み込み中...</div></div>
   </div>
 
-  <div class="sec">
+  <div class="sec" id="sec-hiro">
     <div class="sec-h"><span class="t">広島イベント</span><span class="s">名前を押すとイベントのページへ。申込人数は受付名簿（AppSheet）から</span></div>
     <div class="dtable" id="hiro"><div class="loading">読み込み中...</div></div>
   </div>
 
-  <div class="sec">
+  <div class="sec" id="sec-nat">
     <div class="sec-h"><span class="t">経実会イベント（全国・オンライン）</span><span class="s">K-PORTAL から自動で登録（グローアップ・CL・トークライブ・近未来・ベーシック・在り方塾など）</span></div>
     <div class="dtable" id="nat"><div class="loading">読み込み中...</div></div>
   </div>
@@ -289,7 +289,9 @@
 
   let me = null, editor = false;
   let events = [], staff = {}, members = [], tasks = [], pub = null;
-  let rangeDays = 0, catFilter = '', typFilter = '', nmAll = false;   // 0＝すべて（USER 2026-11-26：初めはすべて表示）
+  let rangeDays = 0, typFilter = '', nmAll = false;
+  // 地域：広島／その他（全国・オンライン）／すべて（USER 2026-11-29：分類の絞り込みはやめ、地域のボタンに）。既定はトップと同じ「広島」（USER）
+  let area = ['hiro', 'other', 'all'].includes(new URLSearchParams(location.search).get('area')) ? new URLSearchParams(location.search).get('area') : 'hiro';   // 0＝すべて（USER 2026-11-26：初めはすべて表示）
 
   const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const escAttr = s => String(s ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
@@ -308,14 +310,21 @@
     document.querySelectorAll('#range div').forEach(x => x.classList.remove('active'));
     b.classList.add('active'); rangeDays = +b.dataset.d; renderAll();
   });
-  // 分類（①②③）で絞り込む
-  document.getElementById('cat').innerHTML = '<option value="">すべての分類</option>' + EVENT_CATEGORIES.map(c => `<option value="${c.key}">${c.label}</option>`).join('');
-  document.getElementById('cat').onchange = e => { catFilter = e.target.value; renderAll(); };
-  // 種別で絞り込む（選べるのは、登録されているイベントにある種別だけ。並びは EVENT_TYPES の順）
+  function setArea(a) {
+    area = a;
+    document.querySelectorAll('#area div').forEach(x => x.classList.toggle('active', x.dataset.a === area));
+    const u = new URL(location.href);
+    if (area === 'hiro') u.searchParams.delete('area'); else u.searchParams.set('area', area);
+    history.replaceState(null, '', u);
+  }
+  setArea(area);
+  document.querySelectorAll('#area div').forEach(b => b.onclick = () => { setArea(b.dataset.a); fillTypeOptions(); renderAll(); });
+  // 種別で絞り込む（選べるのは、選んでいる地域の、登録されているイベントにある種別だけ。並びは EVENT_TYPES の順）
   document.getElementById('typ').onchange = e => { typFilter = e.target.value; renderAll(); };
   function fillTypeOptions() {
-    const have = new Set(events.map(ev => ev.eventType).filter(Boolean));
+    const have = new Set(events.filter(ev => area === 'all' || (area === 'hiro') === isHiroshima(ev)).map(ev => ev.eventType).filter(Boolean));
     const order = [...EVENT_TYPES.filter(t => have.has(t)), ...[...have].filter(t => !EVENT_TYPES.includes(t))];
+    if (typFilter && !order.includes(typFilter)) typFilter = '';
     document.getElementById('typ').innerHTML = '<option value="">すべての種別</option>'
       + order.map(t => `<option value="${escAttr(t)}" ${t === typFilter ? 'selected' : ''}>${esc(t)}</option>`).join('');
   }
@@ -356,7 +365,6 @@
   function inRange(ev) {
     if (!ev._d) return false;
     const left = daysUntil(ev._d);
-    if (catFilter && ev.category !== catFilter) return false;
     if (typFilter && ev.eventType !== typFilter) return false;
     return left >= 0 && (!rangeDays || left <= rangeDays);
   }
@@ -370,6 +378,10 @@
     renderPlans(hiro.filter(isPlanType));
     renderHiro(hiro);
     renderNat(nat);
+    // 地域で段を出し分ける（数字の札・要注意・次のリーダーMTG は広島の分のまま）
+    document.getElementById('sec-plans').style.display = area === 'other' ? 'none' : '';
+    document.getElementById('sec-hiro').style.display = area === 'other' ? 'none' : '';
+    document.getElementById('sec-nat').style.display = area === 'hiro' ? 'none' : '';
     renderNewMembers();
     renderTasks();
   }

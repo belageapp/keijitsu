@@ -28,6 +28,9 @@
   .view-seg{display:inline-flex;border:1.5px solid var(--border);border-radius:20px;overflow:hidden;margin-left:auto}
   .view-seg div{padding:6px 12px;font-size:12px;font-weight:700;color:var(--ink-mid);cursor:pointer;background:#fff}
   .view-seg div.active{background:var(--indigo);color:#fff}
+  .area-seg{display:inline-flex;border:1.5px solid var(--border);border-radius:20px;overflow:hidden}
+  .area-seg div{padding:6px 14px;font-size:13px;font-weight:700;color:var(--ink-mid);cursor:pointer;background:#fff}
+  .area-seg div.active{background:var(--indigo);color:#fff}
   .month-strip{display:flex;align-items:center;gap:4px;margin-bottom:10px}
   .month-arrow{flex-shrink:0;width:30px;height:30px;border:1.5px solid var(--border);border-radius:50%;background:#fff;color:var(--ink-mid);font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:14px}
   .month-scroll{flex:1;display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px 0;-webkit-overflow-scrolling:touch}
@@ -125,7 +128,7 @@
     <div class="month-all" id="month-all">すべての月</div>
   </div>
   <div class="filter-tabs" style="align-items:center;flex-wrap:wrap">
-    <select id="cat-filter" class="sel"></select>
+    <div class="area-seg" id="area-seg"><div data-a="hiro">広島</div><div data-a="other">その他</div><div data-a="all">すべて</div></div>
     <select id="type-filter" class="sel"></select>
   </div>
   <div class="card" style="padding:0;overflow:hidden"><div id="list"><div class="loading">読み込み中...</div></div></div>
@@ -172,7 +175,10 @@
   let allEvents = [];
   let filter = 'upcoming';
   let typeFilter = '';
-  let catFilter = '';
+  // 地域：広島（広島チームの会・広島の経実会イベント）／その他（全国・オンライン）／すべて。URL の ?area= に残す（USER 2026-11-29：分類の絞り込みはやめ、地域のボタンに）
+  let area = ['hiro', 'other', 'all'].includes(new URLSearchParams(location.search).get('area')) ? new URLSearchParams(location.search).get('area') : 'hiro';
+  const isHiroshima = ev => ev.category !== 'online' && ((ev.eventType || '').endsWith('in広島') || ev.category === 'exchange' || ev.category === 'learning');
+  const inArea = ev => area === 'all' || (area === 'hiro') === isHiroshima(ev);
   let monthFilter = '';
   let view = 'time';
   let evKw = '';
@@ -180,23 +186,31 @@
   // 種別セレクトを構築（モーダル用・絞り込み用）
   document.getElementById('ev-type').innerHTML =
     '<option value="">（未設定）</option>' + eventTypeOptionsInner();
-  // 絞り込みの種別は「in広島」の種別＋実際に登録されている全国・オンラインの種別（分類③、v1.11.0）
+  // 絞り込みの種別は、選んでいる地域の種別だけ（広島＝「in広島」の種別、その他＝実際に登録されている全国・オンラインの種別）
   function buildTypeFilter() {
     const hiro = EVENT_TYPES.filter(t => t.endsWith('in広島'));
-    const used = new Set(allEvents.map(ev => ev.eventType));
+    const used = new Set(allEvents.filter(ev => !isHiroshima(ev)).map(ev => ev.eventType));
     const nat = EVENT_TYPES.filter(t => !t.endsWith('in広島') && used.has(t));
-    document.getElementById('type-filter').innerHTML =
-      '<option value="">すべての種別</option>' + hiro.map(t => `<option value="${t}">${t}</option>`).join('')
-      + (nat.length ? '<option disabled>──────────</option>' + nat.map(t => `<option value="${t}">${t}</option>`).join('') : '');
+    const opts = area === 'hiro' ? hiro : area === 'other' ? nat : [...hiro, ...nat];
+    if (typeFilter && !opts.includes(typeFilter)) typeFilter = '';
+    const o = t => `<option value="${t}">${t}</option>`;
+    document.getElementById('type-filter').innerHTML = '<option value="">すべての種別</option>'
+      + (area === 'all' ? hiro.map(o).join('') + (nat.length ? '<option disabled>──────────</option>' + nat.map(o).join('') : '') : opts.map(o).join(''));
     document.getElementById('type-filter').value = typeFilter;
   }
   buildTypeFilter();
   document.getElementById('type-filter').onchange = (e) => { typeFilter = e.target.value; render(); };
   document.getElementById('ev-category').innerHTML =
     '<option value="">（未設定）</option>' + eventCategoryOptionsInner();
-  document.getElementById('cat-filter').innerHTML =
-    '<option value="">すべての分類</option>' + EVENT_CATEGORIES.map(c => `<option value="${c.key}">${c.label}</option>`).join('');
-  document.getElementById('cat-filter').onchange = (e) => { catFilter = e.target.value; render(); };
+  function setArea(a) {
+    area = a;
+    document.querySelectorAll('#area-seg div').forEach(x => x.classList.toggle('active', x.dataset.a === area));
+    const u = new URL(location.href);
+    if (area === 'hiro') u.searchParams.delete('area'); else u.searchParams.set('area', area);
+    history.replaceState(null, '', u);
+  }
+  setArea(area);
+  document.querySelectorAll('#area-seg div').forEach(b => b.onclick = () => { setArea(b.dataset.a); buildTypeFilter(); buildMonthStrip(); render(); });
   document.querySelectorAll('#view-seg div').forEach(b => b.onclick = () => {
     document.querySelectorAll('#view-seg div').forEach(x => x.classList.remove('active'));
     b.classList.add('active'); view = b.dataset.v; render();
@@ -208,7 +222,7 @@
   function buildMonthStrip() {
     const nowKey = monthKey(new Date());
     const counts = {};
-    allEvents.forEach(ev => { const k = monthKey(fmtDate(ev.startAt)); if (k) counts[k] = (counts[k] || 0) + 1; });
+    allEvents.filter(inArea).forEach(ev => { const k = monthKey(fmtDate(ev.startAt)); if (k) counts[k] = (counts[k] || 0) + 1; });
     const evKeys = Object.keys(counts).sort();
     let first = addMonths(nowKey, -6), last = addMonths(nowKey, 6);
     if (evKeys.length) { if (evKeys[0] < first) first = evKeys[0]; if (evKeys[evKeys.length-1] > last) last = evKeys[evKeys.length-1]; }
@@ -279,7 +293,7 @@
     const now = new Date();
     let rows = allEvents.map(ev => ({ ...ev, _d: fmtDate(ev.startAt) }));
     if (monthFilter) rows = rows.filter(r => monthKey(r._d) === monthFilter);
-    if (catFilter) rows = rows.filter(r => (r.category || '') === catFilter);
+    rows = rows.filter(inArea);
     if (typeFilter) rows = rows.filter(r => r.eventType === typeFilter);
     if (evKw) rows = rows.filter(r => [r.title, r.eventType, r.location, r.description].filter(Boolean).join(' ').toLowerCase().includes(evKw));
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);   // 「開催予定」＝当月1日以降
