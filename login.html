@@ -46,7 +46,7 @@
   const NEXT_OK = ['index.html', 'admin.html', 'members.html', 'profile.html'];
   const nextUrl = NEXT_OK.includes(nextParam.split('?')[0]) ? nextParam : 'index.html';
   // 既にログイン済みなら戻り先へ
-  onAuthStateChanged(auth, (user) => { if (user) location.href = nextUrl; });
+  onAuthStateChanged(auth, (user) => { if (user && !user.isAnonymous) location.href = nextUrl; });   // 出欠の匿名ログインは除く
 
   const errEl = document.getElementById('err');
   async function doLogin() {

@@ -5,7 +5,7 @@
 import { onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { auth, db } from './firebase-config.js';
-import { FEATURES } from './constants.js?v=1.14.0';
+import { FEATURES } from './constants.js?v=1.18.0';
 
 export const ROLE_LABELS = {
   admin:  '管理者',
@@ -35,7 +35,8 @@ export function canEditProfile(userData, targetUid) {
 export function requireAuth() {
   return new Promise((resolve) => {
     onAuthStateChanged(auth, async (user) => {
-      if (!user) { location.href = 'login.html'; return; }
+      // 匿名ログイン（出欠をログインなしで入れた端末）は会員ではないので、ログインしていない扱い
+      if (!user || user.isAnonymous) { location.href = 'login.html'; return; }
       try {
         const snap = await getDoc(doc(db, 'users', user.uid));
         if (!snap.exists()) {
@@ -66,7 +67,7 @@ export function requireAuth() {
 export function optionalAuth() {
   return new Promise((resolve) => {
     onAuthStateChanged(auth, async (user) => {
-      if (!user) { resolve(null); return; }
+      if (!user || user.isAnonymous) { resolve(null); return; }
       try {
         const snap = await getDoc(doc(db, 'users', user.uid));
         if (!snap.exists()) { resolve(null); return; }

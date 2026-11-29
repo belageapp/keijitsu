@@ -200,3 +200,9 @@ export const REQUEST_KINDS = [
 export function requestKindOf(eventType) {
   return REQUEST_KINDS.find(k => k.eventType && k.eventType === eventType) || null;
 }
+
+// ── ログインなしの出欠（調整さんの代わり、USER 2026-11-29）──────────
+// 出欠を取れる種別。イベントごとに「このページで出欠を取る」（events.rsvpOpen）を入れたときだけ出す
+export const RSVP_TYPES = ['ランチMTGin広島', 'フォローMTGin広島'];
+// 本会と交流会の出欠を分けて取る種別
+export const RSVP_TWO_PARTS = ['フォローMTGin広島'];

@@ -81,6 +81,23 @@ service cloud.firestore {
         allow read: if isActive();
         allow write: if isActive() && (uid == request.auth.uid || isEditor());
       }
+
+      // ログインなしの出欠（調整さんの代わり、USER 2026-11-29）
+      //   閲覧：誰でも（調整さんと同じく、ページを開いた人に名前と出欠が見える）
+      //   書く：匿名ログインを含むログイン中の端末が、自分の uid の行だけ。イベントで「出欠を取る」（rsvpOpen）を入れているときだけ
+      //   消す：本人、または editor 以上
+      match /rsvp/{uid} {
+        allow read: if true;
+        allow create, update: if isAuth() && uid == request.auth.uid
+          && get(/databases/$(database)/documents/events/$(eventId)).data.get('rsvpOpen', false) == true
+          && request.resource.data.keys().hasOnly(['name', 'main', 'social', 'comment', 'updatedAt'])
+          && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40
+          && request.resource.data.main in ['yes', 'maybe', 'no']
+          && request.resource.data.get('social', '') in ['yes', 'maybe', 'no', '']
+          && request.resource.data.get('comment', '') is string && request.resource.data.get('comment', '').size() <= 100
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isAuth() && (uid == request.auth.uid || isEditor());
+      }
     }
 
     // ── リーダーMT ダッシュボード（dashboard.html、2026-11-25 代表の決定）──

@@ -270,8 +270,8 @@
   import { collection, getDocs, getDoc, setDoc, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, query, orderBy }
     from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
   import { db } from './firebase-config.js';
-  import { optionalAuth, renderTopbar, canEdit } from './auth.js?v=1.14.0';
-  import { eventTypeBadge, eventCategoryBadge, EVENT_CATEGORIES, EVENT_TYPES, needsKportal, isOnKportal, NEW_MEMBER_STEPS, NEW_MEMBER_DAYS, DASHBOARD_OPEN } from './constants.js?v=1.14.0';
+  import { optionalAuth, renderTopbar, canEdit } from './auth.js?v=1.18.0';
+  import { eventTypeBadge, eventCategoryBadge, EVENT_CATEGORIES, EVENT_TYPES, needsKportal, isOnKportal, NEW_MEMBER_STEPS, NEW_MEMBER_DAYS, DASHBOARD_OPEN } from './constants.js?v=1.18.0';
 
   const WD = ['日','月','火','水','木','金','土'];
   const DAY = 86400000;
@@ -348,6 +348,15 @@
       document.getElementById('hiro').innerHTML = `<div class="empty" style="color:var(--red)">読み込みエラー：${esc(e.message)}</div>`;
       return;
     }
+    // ログインなしの出欠（rsvpOpen）のイベントは、出席の人数を申込人数として出す（画面の中だけ。保存はしない）
+    await Promise.all(events.filter(ev => ev.rsvpOpen).map(async ev => {
+      try {
+        const r = (await getDocs(collection(db, 'events', ev.id, 'rsvp'))).docs.map(d => d.data());
+        const n = k => r.filter(x => x.main === k).length;
+        const at = r.map(x => toDate(x.updatedAt)).filter(Boolean).sort((a, b) => b - a)[0] || null;
+        ev.apps = { total: n('yes'), byKind: { 出席: n('yes'), 未定: n('maybe'), 欠席: n('no') }, src: 'rsvp', at };
+      } catch (e) {}
+    }));
     // ここから下は、ルールが未反映でも画面全体は止めない
     try { const p = await getDoc(doc(db, 'dashboard', 'public')); pub = p.exists() ? p.data() : null; } catch (e) { pub = null; }
     if (me || DASHBOARD_OPEN) {
@@ -749,7 +758,7 @@
     const kinds = a.byKind ? Object.entries(a.byKind).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${esc(k)}${n}`).join('・') : '';
     return `<div class="num">${a.total}<small>名${g ? ' ／ 目標 ' + g : ''}</small></div>${bar}
       ${kinds ? `<div class="upd" style="color:var(--ink-mid)">${kinds}${a.cancelled ? `（キャンセル${a.cancelled}）` : ''}</div>` : ''}
-      <div class="upd">${at ? `${at.getMonth()+1}/${at.getDate()} ${hm(at)} ` : ''}${a.src === 'manual' ? '手入力' : '受付名簿'}${roster}</div>`;
+      <div class="upd">${at ? `${at.getMonth()+1}/${at.getDate()} ${hm(at)} ` : ''}${a.src === 'manual' ? '手入力' : a.src === 'rsvp' ? 'アプリの出欠（出席の人数）' : '受付名簿'}${roster}</div>`;
   }
   // K-PORTAL 掲載：いまの段階を1つの言葉で出す（印を3つ並べるのは分かりにくい、USER 2026-11-26）
   //   掲載済み ← 申込URLが K-PORTAL、または載った日あり／シート入力済み・掲載待ち／依頼済み・シート待ち／未依頼

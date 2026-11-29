@@ -46,6 +46,7 @@
     <div class="step"><h3>一覧で探す</h3><p>「広島」「その他」（全国・オンライン）「すべて」のボタンで地域を選び、種別のプルダウンで絞り込めます。月の帯を押すとその月だけになります。キーワードでも探せます。今月の終わったイベントは「▸ 終わったイベント」の1行にまとまっていて、押すと開きます。</p></div>
     <div class="step"><h3>「詳細を見る」で内容・会場を見る</h3><p>日時・場所・内容が出ます。</p></div>
     <div class="step"><h3>「申込」ボタンから申し込む</h3><p>広島チームの会は調整さん、経実会のイベントは K-PORTAL（経実会申込サイト）に進みます。申込先がまだのイベントは「準備中です」と出ます。</p></div>
+    <div class="step"><h3>ランチMTG・フォローMTGは「出欠を入れる」</h3><p>「✋ 出欠を入れる」のボタンがあるイベントは、ログインなしでこのアプリに出欠を入れられます（調整さんの代わり）。お名前と ○出席・△未定・×欠席 を選んで送ります。フォローMTGは本会と交流会を別に選びます。直すときは、送ったのと同じスマホ・パソコンで開いてください。お名前と出欠は、このページを開いた人に見えます。</p></div>
   </div>
 
   <div class="sec-h">スマホのホーム画面に置く</div>
@@ -75,7 +76,7 @@
   </div>
 </div>
 <script type="module">
-  import { optionalAuth, renderTopbar } from './auth.js?v=1.14.0';
+  import { optionalAuth, renderTopbar } from './auth.js?v=1.18.0';
   const me = await optionalAuth();
   renderTopbar(me, 'guide');
 </script>
