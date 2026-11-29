@@ -40,7 +40,7 @@
   .drow:last-child{border-bottom:none}
   .dhead{background:#F7FAFD;font-size:11px;font-weight:800;color:var(--ink-mid);padding-top:8px;padding-bottom:8px}
   .g-hiro{grid-template-columns:92px minmax(170px,2fr) minmax(110px,1.1fr) minmax(120px,1.1fr) minmax(130px,1.1fr) minmax(150px,1.3fr) 44px}
-  .g-nat{grid-template-columns:92px minmax(200px,2.4fr) minmax(130px,1.2fr) minmax(130px,1fr) 44px}
+  .g-nat{grid-template-columns:92px minmax(200px,2.4fr) minmax(130px,1.2fr) 44px}
   .g-nm{grid-template-columns:minmax(110px,1.2fr) 92px minmax(80px,.8fr) minmax(260px,3fr) minmax(90px,.9fr) 44px}
   .c-date .d{font-size:14px;font-weight:900;color:var(--ink);font-variant-numeric:tabular-nums}
   .c-date .h{font-size:11.5px;color:var(--ink-mid)}
@@ -136,6 +136,7 @@
       <div data-d="28">4週間</div><div data-d="92">3か月</div><div data-d="183">6か月</div><div class="active" data-d="0">すべて</div>
     </div>
     <select id="cat" class="sel-cat"></select>
+    <select id="typ" class="sel-cat"></select>
     </div>
   </div>
   <div class="login-note" id="test-note" style="display:none">🧪 テスト中：いまはログインしなくても、実行委員長・新入会の方のお名前・宿題まで見られます。入力・編集は <a href="login.html?next=dashboard.html">ログイン</a>（編集者以上）してから。</div>
@@ -164,7 +165,7 @@
   </div>
 
   <div class="sec">
-    <div class="sec-h"><span class="t">経実会イベント（全国・オンライン）</span><span class="s">グローアップ・CL・トークライブなど。広島からの申込人数</span></div>
+    <div class="sec-h"><span class="t">経実会イベント（全国・オンライン）</span><span class="s">K-PORTAL から自動で登録（グローアップ・CL・トークライブ・近未来・ベーシック・在り方塾など）</span></div>
     <div class="dtable" id="nat"><div class="loading">読み込み中...</div></div>
   </div>
 
@@ -270,7 +271,7 @@
     from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
   import { db } from './firebase-config.js';
   import { optionalAuth, renderTopbar, canEdit } from './auth.js?v=1.14.0';
-  import { eventTypeBadge, eventCategoryBadge, EVENT_CATEGORIES, needsKportal, isOnKportal, NEW_MEMBER_STEPS, NEW_MEMBER_DAYS, DASHBOARD_OPEN } from './constants.js?v=1.14.0';
+  import { eventTypeBadge, eventCategoryBadge, EVENT_CATEGORIES, EVENT_TYPES, needsKportal, isOnKportal, NEW_MEMBER_STEPS, NEW_MEMBER_DAYS, DASHBOARD_OPEN } from './constants.js?v=1.14.0';
 
   const WD = ['日','月','火','水','木','金','土'];
   const DAY = 86400000;
@@ -279,7 +280,7 @@
   const APPLY_ALERT_DAYS = 30;    // 開催まで何日を切ったら「目標まであと◯名」を要注意に出すか
   const CHAIR_TYPES = ['特別講演in広島', '全体MTGin広島', '定例会in広島', '近未来in広島', '交流会in広島'];   // 委員長を置く種別（仮）
   // 会場・実行委員長・演者を決める種別（USER 2026-11-29）と、決める期限＝開催の何か月前か
-  //   特別講演は始動日（2か月前、USER）。全体MTG・ランチMTGは仮に1か月前
+  //   特別講演は始動日（2か月前）、全体MTG・ランチMTGは1か月前（USER 2026-11-29）
   const PLAN_TYPES = { '特別講演in広島': 2, '全体MTGin広島': 1, 'ランチMTGin広島': 1 };
   const PROGRAMS = ['講演', '会員発表', '4つの柱【人閥形成】'];   // 演目の候補（自由入力もできる）
   const MTG_DAYS = 92;            // 次のリーダーMTGに「決まっていないこと」を出す範囲（開催まで何日）
@@ -288,7 +289,7 @@
 
   let me = null, editor = false;
   let events = [], staff = {}, members = [], tasks = [], pub = null;
-  let rangeDays = 0, catFilter = '', nmAll = false;   // 0＝すべて（USER 2026-11-26：初めはすべて表示）
+  let rangeDays = 0, catFilter = '', typFilter = '', nmAll = false;   // 0＝すべて（USER 2026-11-26：初めはすべて表示）
 
   const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const escAttr = s => String(s ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
@@ -310,6 +311,14 @@
   // 分類（①②③）で絞り込む
   document.getElementById('cat').innerHTML = '<option value="">すべての分類</option>' + EVENT_CATEGORIES.map(c => `<option value="${c.key}">${c.label}</option>`).join('');
   document.getElementById('cat').onchange = e => { catFilter = e.target.value; renderAll(); };
+  // 種別で絞り込む（選べるのは、登録されているイベントにある種別だけ。並びは EVENT_TYPES の順）
+  document.getElementById('typ').onchange = e => { typFilter = e.target.value; renderAll(); };
+  function fillTypeOptions() {
+    const have = new Set(events.map(ev => ev.eventType).filter(Boolean));
+    const order = [...EVENT_TYPES.filter(t => have.has(t)), ...[...have].filter(t => !EVENT_TYPES.includes(t))];
+    document.getElementById('typ').innerHTML = '<option value="">すべての種別</option>'
+      + order.map(t => `<option value="${escAttr(t)}" ${t === typFilter ? 'selected' : ''}>${esc(t)}</option>`).join('');
+  }
 
   (async () => {
     me = await optionalAuth();
@@ -340,6 +349,7 @@
       try { const m = await getDocs(collection(db, 'newMembers')); members = m.docs.map(d => ({ id: d.id, ...d.data() })); if (editor && !DUMMY) await syncPublicSummary(); } catch (e) { members = []; }
     }
     if (DUMMY) fillDummy();
+    fillTypeOptions();
     renderAll();
   }
 
@@ -347,6 +357,7 @@
     if (!ev._d) return false;
     const left = daysUntil(ev._d);
     if (catFilter && ev.category !== catFilter) return false;
+    if (typFilter && ev.eventType !== typFilter) return false;
     return left >= 0 && (!rangeDays || left <= rangeDays);
   }
 
@@ -689,13 +700,12 @@
   function renderNat(rows) {
     const el = document.getElementById('nat');
     if (!rows.length) { el.innerHTML = '<div class="empty">期間内の全国・オンラインのイベントはまだ登録されていません</div>'; return; }
-    const head = `<div class="drow dhead g-nat"><div>日時</div><div>イベント</div><div>開催地・形式</div><div>広島からの申込</div><div></div></div>`;
+    const head = `<div class="drow dhead g-nat"><div>日時</div><div>イベント</div><div>開催地・形式</div><div></div></div>`;
     el.innerHTML = head + rows.map(ev => `
       <div class="drow g-nat">
         ${dateCell(ev)}
         ${titleCell(ev)}
         <div class="c-small" data-l="開催地・形式">${ev.location ? esc(ev.location) : '<span class="muted">—</span>'}</div>
-        <div data-l="広島からの申込">${appsCell(ev)}</div>
         <div class="c-edit">${editor ? `<button class="icon-btn" data-edit="${ev.id}" title="状況を編集">✎</button>` : ''}</div>
       </div>`).join('');
     bindEdit(el);
