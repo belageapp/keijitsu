@@ -36,13 +36,13 @@
 <div class="sheet">
   <div class="hero">
     <h1>経実会広島 イベント一覧の使い方</h1>
-    <p>広島の特別講演・全体MTG・オリエン・ランチ・フォローMTG と、<br>全国・オンラインのイベントの予定と申込先を、ここ1か所で見られます。<br>ログインは要りません。</p>
+    <p>広島の特別講演・全動員日・オリエン・ランチ・フォローMTG と、<br>全国・オンラインのイベントの予定と申込先を、ここ1か所で見られます。<br>ログインは要りません。</p>
   </div>
 
   <div class="sec-h">イベントを見る・申し込む</div>
   <div class="steps">
     <div class="step"><h3>アプリを開く</h3><p>下のURLを開くだけです。スマホでもパソコンでも見られます。</p></div>
-    <div class="step"><h3>上のカードで、近い予定を確かめる</h3><p>「特別講演in広島」と「全体MTG」は、いちばん上のカードに次の回と「あと◯日」が出ます。</p></div>
+    <div class="step"><h3>上のカードで、近い予定を確かめる</h3><p>「特別講演in広島」と「全動員日」は、いちばん上のカードに次の回と「あと◯日」が出ます。</p></div>
     <div class="step"><h3>一覧で探す</h3><p>「広島」「その他」（全国・オンライン）「すべて」のボタンで地域を選び、種別のプルダウンで絞り込めます。月の帯を押すとその月だけになります。キーワードでも探せます。今月の終わったイベントは「▸ 終わったイベント」の1行にまとまっていて、押すと開きます。</p></div>
     <div class="step"><h3>「詳細を見る」で内容・会場を見る</h3><p>日時・場所・内容が出ます。</p></div>
     <div class="step"><h3>「申込」ボタンから申し込む</h3><p>広島チームの会は調整さん、経実会のイベントは K-PORTAL（経実会申込サイト）に進みます。申込先がまだのイベントは「準備中です」と出ます。</p></div>
@@ -76,7 +76,7 @@
   </div>
 </div>
 <script type="module">
-  import { optionalAuth, renderTopbar } from './auth.js?v=1.18.0';
+  import { optionalAuth, renderTopbar } from './auth.js?v=1.20.0';
   const me = await optionalAuth();
   renderTopbar(me, 'guide');
 </script>

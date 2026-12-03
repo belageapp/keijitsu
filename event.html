@@ -8,7 +8,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="経実会広島">
 <meta property="og:title" content="経実会広島 イベント一覧">
-<meta property="og:description" content="広島の特別講演・全体MTG・オリエン・ランチ・フォローMTGの予定と申込先。ログインなしで見られます。">
+<meta property="og:description" content="広島の特別講演・全動員日・オリエン・ランチ・フォローMTGの予定と申込先。ログインなしで見られます。">
 <meta property="og:image" content="https://belageapp.github.io/keijitsu/assets/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -192,8 +192,8 @@
   import { ref, uploadBytes, getDownloadURL, deleteObject }
     from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
   import { db, storage, auth } from './firebase-config.js';
-  import { optionalAuth, renderTopbar, canEdit } from './auth.js?v=1.18.0';
-  import { EVENT_TYPES, eventTypeBadge, INDUSTRIES, industryBadge, OTHER_CATEGORIES, MOBILIZATION_TYPES, eventTypeOptionsInner, eventCategoryOptionsInner, applySiteName, FEATURES, RSVP_TYPES, RSVP_TWO_PARTS } from './constants.js?v=1.18.0';
+  import { optionalAuth, renderTopbar, canEdit } from './auth.js?v=1.20.0';
+  import { EVENT_TYPES, eventTypeBadge, INDUSTRIES, industryBadge, OTHER_CATEGORIES, MOBILIZATION_TYPES, eventTypeOptionsInner, eventCategoryOptionsInner, applySiteName, FEATURES, RSVP_TYPES, RSVP_TWO_PARTS } from './constants.js?v=1.20.0';
 
   // 種別セレクトを構築
   document.getElementById('ee-type').innerHTML =

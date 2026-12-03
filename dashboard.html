@@ -264,18 +264,18 @@
   import { collection, getDocs, getDoc, setDoc, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, query, orderBy }
     from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
   import { db } from './firebase-config.js';
-  import { optionalAuth, renderTopbar, canEdit } from './auth.js?v=1.18.0';
-  import { eventTypeBadge, EVENT_TYPES, needsKportal, isOnKportal, NEW_MEMBER_STEPS, NEW_MEMBER_DAYS, DASHBOARD_OPEN } from './constants.js?v=1.18.0';
+  import { optionalAuth, renderTopbar, canEdit } from './auth.js?v=1.20.0';
+  import { eventTypeBadge, EVENT_TYPES, needsKportal, isOnKportal, NEW_MEMBER_STEPS, NEW_MEMBER_DAYS, DASHBOARD_OPEN } from './constants.js?v=1.20.0';
 
   const WD = ['日','月','火','水','木','金','土'];
   const DAY = 86400000;
   const STALL_DAYS = 30;          // 最後の動きからこの日数を過ぎたら「止まっている」
   const KP_ALERT_DAYS = 45;       // 開催まで何日を切ったら「K-PORTAL 未掲載」の ⚠ を出すか
   const APPLY_ALERT_DAYS = 30;    // 開催まで何日を切ったら「目標まであと◯名」の ⚠ を出すか
-  const CHAIR_TYPES = ['特別講演in広島', '全体MTGin広島', '定例会in広島', '近未来in広島', '交流会in広島'];   // 委員長を置く種別（仮）
+  const CHAIR_TYPES = ['特別講演in広島', '全動員日in広島', '定例会in広島', '近未来in広島', '交流会in広島'];   // 委員長を置く種別（仮）
   // 会場・実行委員長・演者を決める種別（USER 2026-11-29）と、決める期限＝開催の何か月前か
-  //   特別講演は始動日（2か月前）、全体MTG・ランチMTGは1か月前（USER 2026-11-29）
-  const PLAN_TYPES = { '特別講演in広島': 2, '全体MTGin広島': 1, 'ランチMTGin広島': 1 };
+  //   特別講演は始動日（2か月前）、全動員日・ランチMTGは1か月前（USER 2026-11-29）
+  const PLAN_TYPES = { '特別講演in広島': 2, '全動員日in広島': 1, 'ランチMTGin広島': 1 };
   const PROGRAMS = ['講演', '会員発表', '4つの柱【人閥形成】'];   // 演目の候補（自由入力もできる）
   // 手元の試し用：localhost で ?dummy を付けると、名前をダミーにして保存しない（本番の名前を出さずに画面を確かめる）
   const DUMMY = ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('dummy');
