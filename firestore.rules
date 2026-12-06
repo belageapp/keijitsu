@@ -63,6 +63,15 @@ service cloud.firestore {
       );
     }
 
+    // 開催日が終わる（日本時間の翌日0:00）より前か。startAt が無いイベントは締め切らない
+    //   j＝開始時刻を日本時間に寄せたもの。j の日付の0:00（UTC 表記）＋15時間＝日本時間の翌日0:00
+    function beforeEventDayEnds(ev) {
+      return !(ev.get('startAt', null) is timestamp) || beforeJstDayEnds(ev.startAt + duration.value(9, 'h'));
+    }
+    function beforeJstDayEnds(j) {
+      return request.time < timestamp.date(j.year(), j.month(), j.day()) + duration.value(15, 'h');
+    }
+
     // ── events ─────────────────────────────────────────────
     // 閲覧：誰でも（ログイン不要。2026-10-27 代表の決定）／作成・削除・編集：editor 以上
     // 例外：参加人数の集計(summary)フィールドのみ、会員も更新可（出欠登録時の自動集計用）
@@ -85,13 +94,14 @@ service cloud.firestore {
       // ログインなしの出欠（調整さんの代わり、USER 2026-11-29）
       //   閲覧：誰でも（調整さんと同じく、ページを開いた人に名前と出欠が見える）
       //   書く：匿名ログインを含むログイン中の端末が、自分の uid の行だけ。イベントで「出欠を取る」（rsvpOpen）を入れているときだけ
-      //         「受付終了」（applyClosed、USER 2026-12-07）のイベントには書けない
+      //         「受付終了」（applyClosed、USER 2026-12-07）のイベントと、開催日が終わった（日本時間の翌日0:00を過ぎた）イベントには書けない
       //   消す：本人、または editor 以上
       match /rsvp/{uid} {
         allow read: if true;
         allow create, update: if isAuth() && uid == request.auth.uid
           && get(/databases/$(database)/documents/events/$(eventId)).data.get('rsvpOpen', false) == true
           && get(/databases/$(database)/documents/events/$(eventId)).data.get('applyClosed', false) != true
+          && beforeEventDayEnds(get(/databases/$(database)/documents/events/$(eventId)).data)
           && request.resource.data.keys().hasOnly(['name', 'main', 'social', 'comment', 'updatedAt'])
           && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40
           && request.resource.data.main in ['yes', 'maybe', 'no']

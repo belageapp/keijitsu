@@ -393,12 +393,19 @@
     else if (currentTab === 'files') { panel.innerHTML = filesHtml(editable); bindFiles(editable); }
   }
 
+  // 開催日が終わった（翌日0:00を過ぎた）か。過ぎたら自動で受付終了（USER 2026-12-07。firestore.rules の rsvp も同じ締め切り）
+  function dayOver() {
+    const d = ev.startAt?.toDate ? ev.startAt.toDate() : (ev.startAt ? new Date(ev.startAt) : null);
+    return !!d && new Date() >= new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+  }
+  const isClosed = () => !!ev.applyClosed || dayOver();
   function applyBtnHtml(style = '', withToggle = true) {
     // 受付終了（events.applyClosed、編集者が入れる。USER 2026-12-07）：申込・出欠のボタンの代わりに「受付終了」
-    const closeBtn = withToggle && canEdit(me) && (ev.rsvpOpen || ev.applyUrl || ev.applyClosed)
+    //   当日のうちに早めに締めるためのボタン。開催日が終わったら自動で終了なので出さない
+    const closeBtn = withToggle && canEdit(me) && !dayOver() && (ev.rsvpOpen || ev.applyUrl || ev.applyClosed)
       ? `<button class="btn btn-outline btn-sm" id="closeToggleBtn">${ev.applyClosed ? '受付を再開する' : '受付を終了する'}</button>` : '';
     const wrap = inner => inner || closeBtn ? `<div style="${style};display:flex;gap:8px;flex-wrap:wrap;align-items:center">${inner}${closeBtn}</div>` : '';
-    if (ev.applyClosed) {
+    if (isClosed()) {
       const n = ev.rsvpOpen ? `（出席 ${rsvps.filter(r => r.main === 'yes').length}名）` : '';
       return wrap(`<span class="btn btn-outline btn-sm" style="cursor:default;opacity:.75">受付終了${n}</span>`);
     }
@@ -466,7 +473,7 @@
     const counts = two ? `本会 ${rsCount('main')}<br>交流会 ${rsCount('social')}` : rsCount('main');
     return `<div class="card sec" id="rsvp">
       <div class="sec-head"><div class="sec-title"><span class="ico">✋</span>出欠</div><div class="rs-count" style="text-align:right">${counts}</div></div>
-      ${ev.applyClosed ? '<div class="rs-form" style="font-size:13px;font-weight:700;color:var(--ink-mid)">受付は終了しました。</div>' : `<div class="rs-form">
+      ${isClosed() ? '<div class="rs-form" style="font-size:13px;font-weight:700;color:var(--ink-mid)">受付は終了しました。</div>' : `<div class="rs-form">
         ${mine ? '<div style="font-size:12px;font-weight:700;color:var(--indigo);margin-bottom:6px">この端末から入れた出欠です。直して「直す」を押してください。</div>' : ''}
         <div class="rs-step">① お名前</div>
         <input type="text" id="rs-name" maxlength="40" placeholder="お名前" value="${escAttr(mine?.name || lastName)}">

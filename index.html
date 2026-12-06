@@ -326,7 +326,8 @@
   function itemHtml(ev) {
     const now = new Date();
       const d = ev._d;
-      const past = d && d < now;
+      // 開催日が終わる（翌日0:00）までは「予定」のまま、申込・出欠のボタンを出す（当日も受け付ける、USER 2026-12-07）
+      const past = d && now >= new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
       const dateBox = d ? `
         <div class="ev-date">
           <div class="m">${d.getMonth()+1}月</div>
