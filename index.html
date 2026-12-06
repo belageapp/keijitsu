@@ -345,9 +345,10 @@
             ${past ? '<span class="badge badge-gray">終了</span>' : '<span class="badge badge-gold">予定</span>'}
           </div>
           <div class="ev-actions" onclick="event.stopPropagation()">
-            ${ev.rsvpOpen && !past ? `<a class="btn btn-primary btn-sm" href="event.html?id=${ev.id}#rsvp">✋ 出欠を入れる</a>` : ''}
-            ${!ev.rsvpOpen && FEATURES.apply && ev.applyUrl && !past ? `<a class="btn btn-primary btn-sm" href="${escAttr(ev.applyUrl)}" target="_blank" rel="noopener">📝 申込（${applySiteName(ev.applyUrl)}）↗</a>` : ''}
-            ${!ev.rsvpOpen && FEATURES.apply && !ev.applyUrl && ev.applyNote && !past ? `<span class="btn btn-outline btn-sm" style="cursor:default;opacity:.75">📝 ${esc(ev.applyNote)}</span>` : ''}
+            ${ev.applyClosed && !past ? `<span class="btn btn-outline btn-sm" style="cursor:default;opacity:.75">受付終了</span>` : ''}
+            ${!ev.applyClosed && ev.rsvpOpen && !past ? `<a class="btn btn-primary btn-sm" href="event.html?id=${ev.id}#rsvp">✋ 出欠を入れる</a>` : ''}
+            ${!ev.applyClosed && !ev.rsvpOpen && FEATURES.apply && ev.applyUrl && !past ? `<a class="btn btn-primary btn-sm" href="${escAttr(ev.applyUrl)}" target="_blank" rel="noopener">📝 申込（${applySiteName(ev.applyUrl)}）↗</a>` : ''}
+            ${!ev.applyClosed && !ev.rsvpOpen && FEATURES.apply && !ev.applyUrl && ev.applyNote && !past ? `<span class="btn btn-outline btn-sm" style="cursor:default;opacity:.75">📝 ${esc(ev.applyNote)}</span>` : ''}
             <a class="btn btn-outline btn-sm" href="event.html?id=${ev.id}">詳細を見る</a>
           </div>
           ${FEATURES.attendance ? summaryLineHtml(ev) : ''}
@@ -365,7 +366,7 @@
     const md = d => `${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）`;
     const all = allEvents
       .map(ev => ({ ...ev, _d: fmtDate(ev.startAt) }))
-      .filter(ev => ev.eventType === '特別講演in広島' && ev._d && ev._d >= now)
+      .filter(ev => ev.eventType === '特別講演in広島' && ev._d && ev._d >= now && !ev.applyClosed)
       .sort((a,b) => a._d - b._d);
     if (!all.length) { box.innerHTML = ''; return; }
     // 直近2回は詳しく、そのあとの回は日時だけ並べる（USER 2026-11-11）
@@ -387,7 +388,7 @@
         <div class="meta">${esc(ev.title)}${ev.location ? '｜📍 ' + esc(ev.location) : ''}</div>
         ${sub}
         <div class="acts" onclick="event.stopPropagation()">
-          ${FEATURES.apply && ev.applyUrl ? `<a class="ap" href="${escAttr(ev.applyUrl)}" target="_blank" rel="noopener">📝 申込（${applySiteName(ev.applyUrl)}）↗</a>` : ''}
+          ${FEATURES.apply && ev.applyUrl && !ev.applyClosed ? `<a class="ap" href="${escAttr(ev.applyUrl)}" target="_blank" rel="noopener">📝 申込（${applySiteName(ev.applyUrl)}）↗</a>` : ''}
           <a class="dt" href="event.html?id=${ev.id}">詳細を見る</a>
         </div>
       </div>`;

@@ -140,6 +140,7 @@
     <div class="field"><label>役割分担表（GoogleスプレッドシートURL）</label><input id="ee-sheet" placeholder="https://docs.google.com/spreadsheets/..."><div class="hint">「リンクを知っている全員が閲覧可」または「ウェブに公開」で埋め込み表示されます。特定のタブを表示したい場合は、そのタブを開いた状態のURL（末尾 #gid=…）を貼り付けてください。</div></div>
     <div class="field"><label>申込URL（調整さん・経実会申込サイトなど）</label><input id="ee-apply" placeholder="https://chouseisan.com/... または https://keijitsu.shikuminet.jp/events/..."><div class="hint" id="ee-apply-hint">一覧と詳細画面に「申込」ボタンとして表示されます。</div></div>
     <div class="field" id="ee-rsvp-wrap" style="display:none"><label class="chk" style="font-size:13px;font-weight:700"><input type="checkbox" id="ee-rsvp"> このページで出欠を取る（調整さんの代わり）</label><div class="hint">ログインなしで、名前と出欠を入れてもらえます。入れると申込ボタンの代わりに「出欠を入れる」が出ます。</div></div>
+    <div class="field"><label class="chk" style="font-size:13px;font-weight:700"><input type="checkbox" id="ee-closed"> 受付を終了する</label><div class="hint">入れると、一覧と詳細画面の申込ボタン・「出欠を入れる」が消え、「受付終了」と出ます。出欠の一覧は見えたままです。</div></div>
     <div class="field"><label>K-PORTAL 決済URL（本部決済サイト）</label><input id="ee-kportal" placeholder="https://..."><div class="hint">イベントごとの本部決済ページのURL。出欠タブに決済ボタンとして表示されます。</div></div>
     <div class="field" id="ee-goal-wrap" style="display:none;gap:10px">
       <div style="flex:1"><label>本会 会員目標（人）</label><input type="number" id="ee-goal-mem" min="0"></div>
@@ -377,6 +378,8 @@
     if (editable) {
       document.getElementById('editEvBtn').onclick = openEditModal;
       document.getElementById('delEvBtn').onclick = deleteEvent;
+      const ct = document.getElementById('closeToggleBtn');
+      if (ct) ct.onclick = () => toggleClosed(ct);
     }
     document.querySelectorAll('.ev-tab').forEach(b => b.onclick = () => { currentTab = b.dataset.tab; render(); });
     renderTabPanel(editable);
@@ -390,16 +393,27 @@
     else if (currentTab === 'files') { panel.innerHTML = filesHtml(editable); bindFiles(editable); }
   }
 
-  function applyBtnHtml(style = '') {
+  function applyBtnHtml(style = '', withToggle = true) {
+    // 受付終了（events.applyClosed、編集者が入れる。USER 2026-12-07）：申込・出欠のボタンの代わりに「受付終了」
+    const closeBtn = withToggle && canEdit(me) && (ev.rsvpOpen || ev.applyUrl || ev.applyClosed)
+      ? `<button class="btn btn-outline btn-sm" id="closeToggleBtn">${ev.applyClosed ? '受付を再開する' : '受付を終了する'}</button>` : '';
+    const wrap = inner => inner || closeBtn ? `<div style="${style};display:flex;gap:8px;flex-wrap:wrap;align-items:center">${inner}${closeBtn}</div>` : '';
+    if (ev.applyClosed) {
+      const n = ev.rsvpOpen ? `（出席 ${rsvps.filter(r => r.main === 'yes').length}名）` : '';
+      return wrap(`<span class="btn btn-outline btn-sm" style="cursor:default;opacity:.75">受付終了${n}</span>`);
+    }
+    return wrap(openBtnHtml());
+  }
+  function openBtnHtml() {
     // このページで出欠を取るイベントは、調整さんの代わりに「出欠を入れる」（下の出欠の欄へ）
     if (ev.rsvpOpen) {
       const n = rsvps.filter(r => r.main === 'yes').length;
-      return `<div style="${style}"><a href="#rsvp" class="btn btn-primary btn-sm" style="text-decoration:none" onclick="document.querySelector('[data-tab=overview]')?.click();setTimeout(()=>document.getElementById('rsvp')?.scrollIntoView({behavior:'smooth'}),50);return false;">✋ 出欠を入れる（出席 ${n}名）</a></div>`;
+      return `<a href="#rsvp" class="btn btn-primary btn-sm" style="text-decoration:none" onclick="document.querySelector('[data-tab=overview]')?.click();setTimeout(()=>document.getElementById('rsvp')?.scrollIntoView({behavior:'smooth'}),50);return false;">✋ 出欠を入れる（出席 ${n}名）</a>`;
     }
     if (!FEATURES.apply) return '';
     // 申込URLがまだ無いときは注記（applyNote、例：「申込（調整さん）は準備中です」）を出す
-    if (!ev.applyUrl) return ev.applyNote ? `<div style="${style}"><span class="btn btn-outline btn-sm" style="cursor:default;opacity:.75">📝 ${esc(ev.applyNote)}</span></div>` : '';
-    return `<div style="${style}"><a href="${escAttr(ev.applyUrl)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm" style="text-decoration:none">📝 申込（${applySiteName(ev.applyUrl)}）↗</a></div>`;
+    if (!ev.applyUrl) return ev.applyNote ? `<span class="btn btn-outline btn-sm" style="cursor:default;opacity:.75">📝 ${esc(ev.applyNote)}</span>` : '';
+    return `<a href="${escAttr(ev.applyUrl)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm" style="text-decoration:none">📝 申込（${applySiteName(ev.applyUrl)}）↗</a>`;
   }
 
   // 演者（ダッシュボードの「決めること」で確定にした人だけが events.speakers に入る）
@@ -452,7 +466,7 @@
     const counts = two ? `本会 ${rsCount('main')}<br>交流会 ${rsCount('social')}` : rsCount('main');
     return `<div class="card sec" id="rsvp">
       <div class="sec-head"><div class="sec-title"><span class="ico">✋</span>出欠</div><div class="rs-count" style="text-align:right">${counts}</div></div>
-      <div class="rs-form">
+      ${ev.applyClosed ? '<div class="rs-form" style="font-size:13px;font-weight:700;color:var(--ink-mid)">受付は終了しました。</div>' : `<div class="rs-form">
         ${mine ? '<div style="font-size:12px;font-weight:700;color:var(--indigo);margin-bottom:6px">この端末から入れた出欠です。直して「直す」を押してください。</div>' : ''}
         <div class="rs-step">① お名前</div>
         <input type="text" id="rs-name" maxlength="40" placeholder="お名前" value="${escAttr(mine?.name || lastName)}">
@@ -465,7 +479,7 @@
           <button class="btn btn-primary btn-sm" id="rs-send">${mine ? '直す' : '出欠を送る'}</button>
           ${mine ? '<button class="btn btn-outline btn-sm" id="rs-del">取り消す</button>' : ''}
         </div>
-      </div>
+      </div>`}
       ${rsvps.length ? rsvps.map(r => `<div class="rs-row">
           <span class="mk">${[r.main, ...(two ? [r.social] : [])].map(v => `<span class="mk-${v}">${RS_MARK[v] || '－'}</span>`).join('')}</span>
           <div><span class="nm">${esc(r.name)}</span>${r.id === myUid() ? ' <span class="me">あなた</span>' : ''}${r.comment ? `<div class="cm">${esc(r.comment)}</div>` : ''}</div>
@@ -475,6 +489,8 @@
     </div>`;
   }
   function bindRsvp() {
+    // 編集者の「×」（行を消す）は、受付終了で送る欄が無いときも効かせる
+    document.querySelectorAll('[data-rs-del]').forEach(b => b.onclick = () => rsDelete(b.dataset.rsDel, b, '×'));
     const send = document.getElementById('rs-send');
     if (!send) return;
     send.onclick = async () => {
@@ -503,7 +519,6 @@
     };
     const del = document.getElementById('rs-del');
     if (del) del.onclick = () => rsDelete(myUid(), del, '取り消す');
-    document.querySelectorAll('[data-rs-del]').forEach(b => b.onclick = () => rsDelete(b.dataset.rsDel, b, '×'));
   }
   async function rsDelete(id, btn, label) {
     if (btn.dataset.armed !== '1') { btn.dataset.armed = '1'; btn.textContent = 'もう一度押すと消します'; setTimeout(() => { btn.dataset.armed = ''; btn.textContent = label; }, 3000); return; }
@@ -563,7 +578,7 @@
         <div class="sec-title"><span class="ico">✋</span>あなたの参加登録</div>
         <div class="att-field"><label>本会 出欠</label>${segHtml('main', mine.main || '')}</div>
         <div class="att-field"><label>懇親会 出欠</label>${segHtml('social', mine.social || '')}</div>
-        ${applyBtnHtml('margin-bottom:10px')}
+        ${applyBtnHtml('margin-bottom:10px', false)}
         ${ev.kportalUrl ? `<div class="att-field"><a href="${escAttr(ev.kportalUrl)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm" style="text-decoration:none">💳 K-PORTALで決済する ↗</a></div>` : ''}
         <div class="att-field"><label class="chk" style="font-size:13px"><input type="checkbox" id="my-settled" ${mine.settled?'checked':''}>本部決済システムで決済済</label></div>
 
@@ -869,6 +884,7 @@
     document.getElementById('ee-goal-mem').value = ev.goalMainMembers ?? '';
     document.getElementById('ee-goal-guest').value = ev.goalMainGuests ?? '';
     document.getElementById('ee-rsvp').checked = !!ev.rsvpOpen;
+    document.getElementById('ee-closed').checked = !!ev.applyClosed;
     toggleEeGoal();
     evEditModal.classList.add('open');
   }
@@ -899,6 +915,7 @@
         goalMainMembers: parseInt(document.getElementById('ee-goal-mem').value) || 0,
         goalMainGuests: parseInt(document.getElementById('ee-goal-guest').value) || 0,
         rsvpOpen: document.getElementById('ee-rsvp').checked,
+        applyClosed: document.getElementById('ee-closed').checked,
         updatedAt: serverTimestamp(),
       };
       await updateDoc(doc(db, 'events', eventId), upd);
@@ -990,6 +1007,18 @@
       await updateDoc(doc(db, 'events', eventId), { attachments });
       if (target.path) { try { await deleteObject(ref(storage, target.path)); } catch(_){} }
       ev.attachments = attachments; render(); showToast('削除しました');
+    } catch (e) { showToast('エラー：' + e.message); }
+  }
+
+  // ── 受付終了の切り替え（詳細の上のボタン。2回押しで確定）──
+  async function toggleClosed(btn) {
+    const next = !ev.applyClosed;
+    if (btn.dataset.armed !== '1') { btn.dataset.armed = '1'; const t = btn.textContent; btn.textContent = 'もう一度押すと' + (next ? '終了します' : '再開します'); setTimeout(() => { btn.dataset.armed = ''; btn.textContent = t; }, 3000); return; }
+    if (DUMMY) { ev.applyClosed = next; render(); showToast('ダミー：画面だけ変えました（保存はしていません）'); return; }
+    try {
+      await updateDoc(doc(db, 'events', eventId), { applyClosed: next, updatedAt: serverTimestamp() });
+      ev.applyClosed = next; render();
+      showToast(next ? '受付を終了しました' : '受付を再開しました');
     } catch (e) { showToast('エラー：' + e.message); }
   }
 
