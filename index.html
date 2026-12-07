@@ -130,7 +130,7 @@
 <div class="modal-ov" id="evModal">
   <div class="modal">
     <div class="modal-title">イベント追加</div>
-    <div class="field"><label>イベント種別 <span style="color:var(--red)">*</span></label><select id="ev-type"></select><div class="hint">選ぶと、タイトル・時間・場所に今までの同じ種別の回と同じものが入ります（あとから直せます）。</div></div>
+    <div class="field"><label>イベント種別 <span style="color:var(--red)">*</span></label><select id="ev-type"></select><div class="hint">選ぶと、タイトル・時間・場所・内容に今までの同じ種別の回と同じものが入ります（あとから直せます）。</div></div>
     <div class="field" style="display:flex;gap:10px;flex-wrap:wrap">
       <div style="flex:1.4;min-width:140px"><label>開催日 <span style="color:var(--red)">*</span></label><input type="date" id="ev-date"></div>
       <div style="flex:1;min-width:90px"><label>開始</label><input type="time" id="ev-start"></div>
@@ -164,8 +164,8 @@
   import { collection, getDocs, addDoc, serverTimestamp, query, orderBy }
     from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
   import { db } from './firebase-config.js';
-  import { optionalAuth, renderTopbar, canEdit } from './auth.js?v=1.22.0';
-  import { EVENT_TYPES, eventTypeBadge, MOBILIZATION_TYPES, HQ_EVENTS_URL, applySiteName, FEATURES, RSVP_TYPES, RSVP_TWO_PARTS, RSVP_PART_TIMES, categoryOfType, typeDefaults } from './constants.js?v=1.22.0';
+  import { optionalAuth, renderTopbar, canEdit } from './auth.js?v=1.22.2';
+  import { EVENT_TYPES, eventTypeBadge, MOBILIZATION_TYPES, HQ_EVENTS_URL, applySiteName, FEATURES, RSVP_TYPES, RSVP_TWO_PARTS, RSVP_PART_TIMES, categoryOfType, typeDefaults } from './constants.js?v=1.22.2';
 
   let me = null;
   let allEvents = [];
@@ -474,8 +474,8 @@
   }
   function onTypeChange() {
     const type = F('ev-type').value;
-    const d = type ? typeDefaults(type, allEvents) : { start: '', end: '', title: '', location: '' };
-    [['ev-start', 'start'], ['ev-end', 'end'], ['ev-title', 'title'], ['ev-location', 'location']].forEach(([id, k]) => {
+    const d = type ? typeDefaults(type, allEvents) : { start: '', end: '', title: '', location: '', description: '' };
+    [['ev-start', 'start'], ['ev-end', 'end'], ['ev-title', 'title'], ['ev-location', 'location'], ['ev-desc', 'description']].forEach(([id, k]) => {
       const el = F(id);
       if (!el.value || el.value === autoVals[id]) { el.value = d[k]; autoVals[id] = d[k]; }
     });

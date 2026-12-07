@@ -219,7 +219,7 @@ export function categoryOfType(eventType) {
 }
 // 種別ごとに決まったタイトル（実績より優先）
 const TYPE_TITLES = { 'フォローMTGin広島': 'フォローMTG → 懇親会' };   // 「交流会」→「懇親会」に統一（USER 2026-12-07）
-// 同じ種別の登録済みイベントから、いちばん多い 開始・終了の時刻、場所、タイトルを返す（同数なら新しい回のもの）
+// 同じ種別の登録済みイベントから、いちばん多い 開始・終了の時刻、場所、タイトル、内容を返す（同数なら新しい回のもの）
 //   タイトルは依頼の画面の名前（REQUEST_KINDS）があればそれを使う（全動員日は「（第N回）」が回ごとに違うため）
 export function typeDefaults(eventType, events) {
   const toD = ts => ts?.toDate ? ts.toDate() : (ts ? new Date(ts) : null);
@@ -234,10 +234,17 @@ export function typeDefaults(eventType, events) {
     return best;
   };
   const kind = requestKindOf(eventType);
+  // 内容：同じ文が直近の回の半分以上で使われているときだけ入れる（特別講演のように回ごとに違う種別は入れない）
+  const descs = rows.map(ev => ev.description || '').filter(Boolean);
+  const desc = top(descs);
+  const descN = descs.filter(x => x === desc).length;
   return {
     start: top(rows.map(ev => hm(toD(ev.startAt)))) || kind?.start || '',
     end: rows.length ? top(rows.map(ev => hm(toD(ev.endAt)))) : (kind?.end || ''),
     location: top(rows.map(ev => ev.location || '')) || kind?.venue || '',
     title: TYPE_TITLES[eventType] || kind?.title || top(rows.map(ev => ev.title || '')) || eventType.replace(/in広島$/, ''),
+    description: desc && descN >= 2 && descN * 2 >= rows.length
+      ? (RSVP_TWO_PARTS.includes(eventType) ? desc.replace(/交流会/g, '懇親会') : desc)   // フォローMTGは「懇親会」に統一（USER 2026-12-07）
+      : '',
   };
 }
