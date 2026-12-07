@@ -129,7 +129,6 @@
   <div class="modal">
     <div class="modal-title">イベント編集</div>
     <div class="field"><label>タイトル <span style="color:var(--red)">*</span></label><input id="ee-title"></div>
-    <div class="field"><label>分類</label><select id="ee-category"></select><div class="hint">一覧では分類ごとに分けて表示されます。</div></div>
     <div class="field"><label>イベント種別</label><select id="ee-type"></select></div>
     <div class="field" style="display:flex;gap:10px">
       <div style="flex:1"><label>開始日時 <span style="color:var(--red)">*</span></label><input type="datetime-local" id="ee-start"></div>
@@ -193,15 +192,13 @@
   import { ref, uploadBytes, getDownloadURL, deleteObject }
     from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
   import { db, storage, auth } from './firebase-config.js';
-  import { optionalAuth, renderTopbar, canEdit } from './auth.js?v=1.20.0';
-  import { EVENT_TYPES, eventTypeBadge, INDUSTRIES, industryBadge, OTHER_CATEGORIES, MOBILIZATION_TYPES, eventTypeOptionsInner, eventCategoryOptionsInner, applySiteName, FEATURES, RSVP_TYPES, RSVP_TWO_PARTS } from './constants.js?v=1.20.0';
+  import { optionalAuth, renderTopbar, canEdit } from './auth.js?v=1.22.0';
+  import { EVENT_TYPES, eventTypeBadge, INDUSTRIES, industryBadge, OTHER_CATEGORIES, MOBILIZATION_TYPES, eventTypeOptionsInner, applySiteName, FEATURES, RSVP_TYPES, RSVP_TWO_PARTS, RSVP_PART_TIMES, categoryOfType } from './constants.js?v=1.22.0';
 
   // 種別セレクトを構築
   document.getElementById('ee-type').innerHTML =
     '<option value="">（未設定）</option>' + eventTypeOptionsInner();
   if (!FEATURES.apply) document.getElementById('ee-apply-hint').textContent = '（現在、申込ボタンは一時的に非表示にしています。URLは保存されます）';
-  document.getElementById('ee-category').innerHTML =
-    '<option value="">（未設定）</option>' + eventCategoryOptionsInner();
 
   const eventId = new URLSearchParams(location.search).get('id');
   let me = null, ev = null, members = [], memberMap = {}, attendance = [], rsvps = [];
@@ -435,6 +432,7 @@
   const RS_MARK = { yes: '○', maybe: '△', no: '×' };
   const RS_LABEL = { yes: '出席', maybe: '未定', no: '欠席' };
   const twoParts = () => RSVP_TWO_PARTS.includes(ev.eventType);
+  const partTime = i => RSVP_PART_TIMES[ev.eventType]?.[i] ? `<br><small style="font-weight:600;color:var(--ink-mid)">${RSVP_PART_TIMES[ev.eventType][i]}</small>` : '';
   const myUid = () => DUMMY ? 'd1' : (auth.currentUser?.uid || '');
   // 手元の試し用：localhost で ?dummy を付けると、出欠の欄をダミーの名前で出し、保存しない
   const DUMMY = ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('dummy');
@@ -478,8 +476,8 @@
         <div class="rs-step">① お名前</div>
         <input type="text" id="rs-name" maxlength="40" placeholder="お名前" value="${escAttr(mine?.name || lastName)}">
         <div class="rs-step">② 出られるかを押してください（○出席・△未定・×欠席）</div>
-        <div class="rs-part">${two ? '<span class="l">本会</span>' : ''}${rsSeg('rs-main', mine?.main)}</div>
-        ${two ? `<div class="rs-part"><span class="l">交流会</span>${rsSeg('rs-social', mine?.social)}</div>` : ''}
+        <div class="rs-part">${two ? `<span class="l">本会${partTime(0)}</span>` : ''}${rsSeg('rs-main', mine?.main)}</div>
+        ${two ? `<div class="rs-part"><span class="l">交流会${partTime(1)}</span>${rsSeg('rs-social', mine?.social)}</div>` : ''}
         <div class="rs-step">③ ひとこと（なくても大丈夫です）</div>
         <input type="text" id="rs-comment" maxlength="100" placeholder="例：少し遅れます" value="${escAttr(mine?.comment || '')}">
         <div style="display:flex;gap:8px;align-items:center">
@@ -879,7 +877,6 @@
   }
   function openEditModal() {
     document.getElementById('ee-title').value = ev.title || '';
-    document.getElementById('ee-category').value = ev.category || '';
     document.getElementById('ee-type').value = ev.eventType || '';
     document.getElementById('ee-start').value = toLocalInput(ev.startAt);
     document.getElementById('ee-end').value = toLocalInput(ev.endAt);
@@ -910,7 +907,8 @@
     try {
       const upd = {
         title,
-        category: document.getElementById('ee-category').value,
+        // 分類は種別から自動（USER 2026-12-07）。種別を変えたとき・空のときだけ入れ直し、それ以外は今の分類を残す
+        category: document.getElementById('ee-type').value !== ev.eventType || !ev.category ? categoryOfType(document.getElementById('ee-type').value) : ev.category,
         eventType: document.getElementById('ee-type').value,
         startAt: new Date(startStr),
         endAt: endStr ? new Date(endStr) : null,

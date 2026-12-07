@@ -129,19 +129,19 @@
 <!-- イベント追加/編集モーダル -->
 <div class="modal-ov" id="evModal">
   <div class="modal">
-    <div class="modal-title" id="evModalTitle">イベント追加</div>
-    <input type="hidden" id="ev-id">
-    <div class="field"><label>タイトル <span style="color:var(--red)">*</span></label><input id="ev-title" placeholder="例：7月例会"></div>
-    <div class="field"><label>分類</label><select id="ev-category"></select><div class="hint">一覧では分類ごとに分けて表示されます。</div></div>
-    <div class="field"><label>イベント種別</label><select id="ev-type"></select></div>
-    <div class="field" style="display:flex;gap:10px">
-      <div style="flex:1"><label>開始日時 <span style="color:var(--red)">*</span></label><input type="datetime-local" id="ev-start"></div>
-      <div style="flex:1"><label>終了日時</label><input type="datetime-local" id="ev-end"></div>
+    <div class="modal-title">イベント追加</div>
+    <div class="field"><label>イベント種別 <span style="color:var(--red)">*</span></label><select id="ev-type"></select><div class="hint">選ぶと、タイトル・時間・場所に今までの同じ種別の回と同じものが入ります（あとから直せます）。</div></div>
+    <div class="field" style="display:flex;gap:10px;flex-wrap:wrap">
+      <div style="flex:1.4;min-width:140px"><label>開催日 <span style="color:var(--red)">*</span></label><input type="date" id="ev-date"></div>
+      <div style="flex:1;min-width:90px"><label>開始</label><input type="time" id="ev-start"></div>
+      <div style="flex:1;min-width:90px"><label>終了</label><input type="time" id="ev-end"></div>
     </div>
+    <div class="field"><label>タイトル</label><input id="ev-title" placeholder="種別を選ぶと入ります"></div>
     <div class="field"><label>開催場所</label><input id="ev-location" placeholder="例：〇〇会館 3F"></div>
     <div class="field"><label>内容・概要</label><textarea id="ev-desc" placeholder="イベントの内容を入力"></textarea></div>
     <div class="field"><label>役割分担表（GoogleスプレッドシートURL）</label><input id="ev-sheet" placeholder="https://docs.google.com/spreadsheets/..."><div class="hint">「リンクを知っている全員が閲覧可」または「ウェブに公開」で詳細画面に埋め込み表示されます。特定のタブを表示したい場合は、そのタブを開いた状態のURL（末尾 #gid=…）を貼り付けてください。</div></div>
     <div class="field"><label>申込URL（調整さん・経実会申込サイトなど）</label><input id="ev-apply" placeholder="https://chouseisan.com/... または https://keijitsu.shikuminet.jp/events/..."><div class="hint" id="ev-apply-hint">一覧と詳細画面に「申込」ボタンとして表示されます。</div></div>
+    <div class="field" id="ev-rsvp-wrap" style="display:none"><label class="chk" style="font-size:13px;font-weight:700"><input type="checkbox" id="ev-rsvp"> このページで出欠を取る（調整さんの代わり）</label><div class="hint">ログインなしで、名前と出欠を入れてもらえます。入れると申込ボタンの代わりに「出欠を入れる」が出ます。</div></div>
     <div class="field"><label>K-PORTAL 決済URL（本部決済サイト）</label><input id="ev-kportal" placeholder="https://..."><div class="hint">イベントごとの本部決済ページのURL。詳細画面に決済ボタンとして表示されます。</div></div>
     <div class="field" id="ev-goal-wrap" style="display:none;gap:10px">
       <div style="flex:1"><label>本会 会員目標（人）</label><input type="number" id="ev-goal-mem" min="0" placeholder="例：40"></div>
@@ -157,11 +157,11 @@
 <div class="toast" id="toast"></div>
 
 <script type="module">
-  import { collection, getDocs, addDoc, updateDoc, doc, serverTimestamp, query, orderBy }
+  import { collection, getDocs, addDoc, serverTimestamp, query, orderBy }
     from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
   import { db } from './firebase-config.js';
-  import { optionalAuth, renderTopbar, canEdit } from './auth.js?v=1.20.0';
-  import { EVENT_TYPES, eventTypeBadge, MOBILIZATION_TYPES, eventTypeOptionsInner, eventCategoryOptionsInner, HQ_EVENTS_URL, applySiteName, FEATURES } from './constants.js?v=1.20.0';
+  import { optionalAuth, renderTopbar, canEdit } from './auth.js?v=1.22.0';
+  import { EVENT_TYPES, eventTypeBadge, MOBILIZATION_TYPES, eventTypeOptionsInner, HQ_EVENTS_URL, applySiteName, FEATURES, RSVP_TYPES, categoryOfType, typeDefaults } from './constants.js?v=1.22.0';
 
   let me = null;
   let allEvents = [];
@@ -191,8 +191,6 @@
   }
   buildTypeFilter();
   document.getElementById('type-filter').onchange = (e) => { typeFilter = e.target.value; render(); };
-  document.getElementById('ev-category').innerHTML =
-    '<option value="">（未設定）</option>' + eventCategoryOptionsInner();
   function setArea(a) {
     area = a;
     document.querySelectorAll('#area-seg div').forEach(x => x.classList.toggle('active', x.dataset.a === area));
@@ -244,11 +242,6 @@
   function fmtDate(ts) {
     const d = ts?.toDate ? ts.toDate() : (ts ? new Date(ts) : null);
     return d;
-  }
-  function toLocalInput(d) {
-    if (!d) return '';
-    const p = n => String(n).padStart(2,'0');
-    return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
   }
 
   (async () => {
@@ -463,63 +456,58 @@
     t.classList.add('active'); filter = t.dataset.f; render();
   });
 
-  // ── 追加・編集モーダル ──
+  // ── 追加モーダル（編集は詳細ページの「編集」）──
+  //   種別を選ぶと、分類は種別から自動、タイトル・時間・場所は今までの同じ種別の回から入れる（USER 2026-12-07）
   const modal = document.getElementById('evModal');
-  function openModal(ev) {
-    document.getElementById('evModalTitle').textContent = ev ? 'イベント編集' : 'イベント追加';
-    document.getElementById('ev-id').value = ev?.id || '';
-    document.getElementById('ev-title').value = ev?.title || '';
-    document.getElementById('ev-category').value = ev?.category || '';
-    document.getElementById('ev-type').value = ev?.eventType || '';
-    document.getElementById('ev-start').value = ev?.startAt ? toLocalInput(fmtDate(ev.startAt)) : '';
-    document.getElementById('ev-end').value = ev?.endAt ? toLocalInput(fmtDate(ev.endAt)) : '';
-    document.getElementById('ev-location').value = ev?.location || '';
-    document.getElementById('ev-desc').value = ev?.description || '';
-    document.getElementById('ev-sheet').value = ev?.roleSheetUrl || '';
-    document.getElementById('ev-apply').value = ev?.applyUrl || '';
-    document.getElementById('ev-kportal').value = ev?.kportalUrl || '';
-    document.getElementById('ev-goal-mem').value = ev?.goalMainMembers ?? '';
-    document.getElementById('ev-goal-guest').value = ev?.goalMainGuests ?? '';
-    toggleEvGoal();
+  const F = id => document.getElementById(id);
+  let autoVals = {};   // 種別から入れた値。人が書き換えた欄は、種別を変えても上書きしない
+  function openModal() {
+    ['ev-type', 'ev-date', 'ev-start', 'ev-end', 'ev-title', 'ev-location', 'ev-desc', 'ev-sheet', 'ev-apply', 'ev-kportal', 'ev-goal-mem', 'ev-goal-guest'].forEach(id => F(id).value = '');
+    F('ev-rsvp').checked = false;
+    autoVals = {};
+    onTypeChange();
     modal.classList.add('open');
   }
-  function toggleEvGoal() {
-    const on = MOBILIZATION_TYPES.includes(document.getElementById('ev-type').value);
-    document.getElementById('ev-goal-wrap').style.display = on ? 'flex' : 'none';
+  function onTypeChange() {
+    const type = F('ev-type').value;
+    const d = type ? typeDefaults(type, allEvents) : { start: '', end: '', title: '', location: '' };
+    [['ev-start', 'start'], ['ev-end', 'end'], ['ev-title', 'title'], ['ev-location', 'location']].forEach(([id, k]) => {
+      const el = F(id);
+      if (!el.value || el.value === autoVals[id]) { el.value = d[k]; autoVals[id] = d[k]; }
+    });
+    const rsvp = RSVP_TYPES.includes(type);
+    F('ev-rsvp-wrap').style.display = rsvp ? 'block' : 'none';
+    F('ev-rsvp').checked = rsvp;   // ランチMTG・フォローMTGは、最初からこのページで出欠を取る
+    F('ev-goal-wrap').style.display = MOBILIZATION_TYPES.includes(type) ? 'flex' : 'none';
   }
-  document.getElementById('ev-type').onchange = toggleEvGoal;
-  document.getElementById('addBtn').onclick = () => openModal(null);
-  document.getElementById('evCancel').onclick = () => modal.classList.remove('open');
+  F('ev-type').onchange = onTypeChange;
+  F('addBtn').onclick = openModal;
+  F('evCancel').onclick = () => modal.classList.remove('open');
 
-  document.getElementById('evSave').onclick = async () => {
-    const id = document.getElementById('ev-id').value;
-    const title = document.getElementById('ev-title').value.trim();
-    const startStr = document.getElementById('ev-start').value;
-    if (!title || !startStr) { showToast('タイトルと開始日時は必須です'); return; }
-    const endStr = document.getElementById('ev-end').value;
+  F('evSave').onclick = async () => {
+    const type = F('ev-type').value, date = F('ev-date').value;
+    const start = F('ev-start').value, end = F('ev-end').value;
+    if (!type || !date) { showToast('種別と開催日を入れてください'); return; }
     const data = {
-      title,
-      category: document.getElementById('ev-category').value,
-      eventType: document.getElementById('ev-type').value,
-      startAt: new Date(startStr),
-      endAt: endStr ? new Date(endStr) : null,
-      location: document.getElementById('ev-location').value.trim(),
-      description: document.getElementById('ev-desc').value.trim(),
-      roleSheetUrl: document.getElementById('ev-sheet').value.trim(),
-      applyUrl: document.getElementById('ev-apply').value.trim(),
-      kportalUrl: document.getElementById('ev-kportal').value.trim(),
-      goalMainMembers: parseInt(document.getElementById('ev-goal-mem').value) || 0,
-      goalMainGuests: parseInt(document.getElementById('ev-goal-guest').value) || 0,
+      title: F('ev-title').value.trim() || type.replace(/in広島$/, ''),
+      category: categoryOfType(type),
+      eventType: type,
+      startAt: new Date(`${date}T${start || '00:00'}`),
+      endAt: end ? new Date(`${date}T${end}`) : null,
+      location: F('ev-location').value.trim(),
+      description: F('ev-desc').value.trim(),
+      roleSheetUrl: F('ev-sheet').value.trim(),
+      applyUrl: F('ev-apply').value.trim(),
+      kportalUrl: F('ev-kportal').value.trim(),
+      goalMainMembers: parseInt(F('ev-goal-mem').value) || 0,
+      goalMainGuests: parseInt(F('ev-goal-guest').value) || 0,
+      rsvpOpen: RSVP_TYPES.includes(type) && F('ev-rsvp').checked,
       updatedAt: serverTimestamp(),
     };
     const btn = document.getElementById('evSave');
     btn.disabled = true; btn.textContent = '保存中...';
     try {
-      if (id) {
-        await updateDoc(doc(db, 'events', id), data);
-      } else {
-        await addDoc(collection(db, 'events'), { ...data, createdBy: me.uid, createdAt: serverTimestamp() });
-      }
+      await addDoc(collection(db, 'events'), { ...data, createdBy: me.uid, createdAt: serverTimestamp() });
       modal.classList.remove('open');
       await loadEvents();
       showToast('保存しました');

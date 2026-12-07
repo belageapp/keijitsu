@@ -206,3 +206,36 @@ export function requestKindOf(eventType) {
 export const RSVP_TYPES = ['ランチMTGin広島', 'フォローMTGin広島'];
 // 本会と交流会の出欠を分けて取る種別
 export const RSVP_TWO_PARTS = ['フォローMTGin広島'];
+// 本会・交流会の時間（出欠の欄に出す。フォローMTGは MTG 18:30〜19:30、懇親会 19:30〜21:30、USER 2026-12-07）
+export const RSVP_PART_TIMES = { 'フォローMTGin広島': ['18:30〜19:30', '19:30〜21:30'] };
+
+// ── イベント追加の初期値（USER 2026-12-07：分類は種別から自動、時間などは今までの実績から）──
+// 分類：in広島 でない種別＝③全国・オンライン、広島チームの会＝①、そのほかの広島の経実会イベント＝②（登録済みのイベントと同じ振り分け）
+const EXCHANGE_TYPES = ['定例会in広島', '交流会in広島', 'ランチMTGin広島', 'フォローMTGin広島', '全動員日in広島'];
+export function categoryOfType(eventType) {
+  if (!eventType) return '';
+  if (!eventType.endsWith('in広島')) return 'online';
+  return EXCHANGE_TYPES.includes(eventType) ? 'exchange' : 'learning';
+}
+// 同じ種別の登録済みイベントから、いちばん多い 開始・終了の時刻、場所、タイトルを返す（同数なら新しい回のもの）
+//   タイトルは依頼の画面の名前（REQUEST_KINDS）があればそれを使う（全動員日は「（第N回）」が回ごとに違うため）
+export function typeDefaults(eventType, events) {
+  const toD = ts => ts?.toDate ? ts.toDate() : (ts ? new Date(ts) : null);
+  const hm = d => d ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : '';
+  const rows = events.filter(ev => ev.eventType === eventType && toD(ev.startAt))
+    .sort((a, b) => toD(b.startAt) - toD(a.startAt)).slice(0, 12);
+  const top = vals => {
+    const c = new Map();
+    vals.forEach(v => c.set(v, (c.get(v) || 0) + 1));
+    let best = '', n = 0;
+    c.forEach((cnt, val) => { if (cnt > n) { best = val; n = cnt; } });   // Map は入れた順＝新しい順なので、同数なら新しい回
+    return best;
+  };
+  const kind = requestKindOf(eventType);
+  return {
+    start: top(rows.map(ev => hm(toD(ev.startAt)))) || kind?.start || '',
+    end: rows.length ? top(rows.map(ev => hm(toD(ev.endAt)))) : (kind?.end || ''),
+    location: top(rows.map(ev => ev.location || '')) || kind?.venue || '',
+    title: kind?.title || top(rows.map(ev => ev.title || '')) || eventType.replace(/in広島$/, ''),
+  };
+}
