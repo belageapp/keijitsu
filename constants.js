@@ -204,9 +204,9 @@ export function requestKindOf(eventType) {
 // ── ログインなしの出欠（調整さんの代わり、USER 2026-11-29）──────────
 // 出欠を取れる種別。イベントごとに「このページで出欠を取る」（events.rsvpOpen）を入れたときだけ出す
 export const RSVP_TYPES = ['ランチMTGin広島', 'フォローMTGin広島'];
-// 本会と交流会の出欠を分けて取る種別
+// 本会と懇親会の出欠を分けて取る種別（フォローMTGの後半は「懇親会」に統一、USER 2026-12-07）
 export const RSVP_TWO_PARTS = ['フォローMTGin広島'];
-// 本会・交流会の時間（出欠の欄に出す。フォローMTGは MTG 18:30〜19:30、懇親会 19:30〜21:30、USER 2026-12-07）
+// 本会・懇親会の時間（出欠の欄に出す。フォローMTGは MTG 18:30〜19:30、懇親会 19:30〜21:30、USER 2026-12-07）
 export const RSVP_PART_TIMES = { 'フォローMTGin広島': ['18:30〜19:30', '19:30〜21:30'] };
 
 // ── イベント追加の初期値（USER 2026-12-07：分類は種別から自動、時間などは今までの実績から）──
@@ -217,6 +217,8 @@ export function categoryOfType(eventType) {
   if (!eventType.endsWith('in広島')) return 'online';
   return EXCHANGE_TYPES.includes(eventType) ? 'exchange' : 'learning';
 }
+// 種別ごとに決まったタイトル（実績より優先）
+const TYPE_TITLES = { 'フォローMTGin広島': 'フォローMTG → 懇親会' };   // 「交流会」→「懇親会」に統一（USER 2026-12-07）
 // 同じ種別の登録済みイベントから、いちばん多い 開始・終了の時刻、場所、タイトルを返す（同数なら新しい回のもの）
 //   タイトルは依頼の画面の名前（REQUEST_KINDS）があればそれを使う（全動員日は「（第N回）」が回ごとに違うため）
 export function typeDefaults(eventType, events) {
@@ -236,6 +238,6 @@ export function typeDefaults(eventType, events) {
     start: top(rows.map(ev => hm(toD(ev.startAt)))) || kind?.start || '',
     end: rows.length ? top(rows.map(ev => hm(toD(ev.endAt)))) : (kind?.end || ''),
     location: top(rows.map(ev => ev.location || '')) || kind?.venue || '',
-    title: kind?.title || top(rows.map(ev => ev.title || '')) || eventType.replace(/in広島$/, ''),
+    title: TYPE_TITLES[eventType] || kind?.title || top(rows.map(ev => ev.title || '')) || eventType.replace(/in広島$/, ''),
   };
 }

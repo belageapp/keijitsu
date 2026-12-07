@@ -468,7 +468,7 @@
     let lastName = '';
     try { lastName = localStorage.getItem('kj-rsvp-name') || ''; } catch (e) {}
     const two = twoParts();
-    const counts = two ? `本会 ${rsCount('main')}<br>交流会 ${rsCount('social')}` : rsCount('main');
+    const counts = two ? `本会 ${rsCount('main')}<br>懇親会 ${rsCount('social')}` : rsCount('main');
     return `<div class="card sec" id="rsvp">
       <div class="sec-head"><div class="sec-title"><span class="ico">✋</span>出欠</div><div class="rs-count" style="text-align:right">${counts}</div></div>
       ${isClosed() ? '<div class="rs-form" style="font-size:13px;font-weight:700;color:var(--ink-mid)">受付は終了しました。</div>' : `<div class="rs-form">
@@ -477,7 +477,7 @@
         <input type="text" id="rs-name" maxlength="40" placeholder="お名前" value="${escAttr(mine?.name || lastName)}">
         <div class="rs-step">② 出られるかを押してください（○出席・△未定・×欠席）</div>
         <div class="rs-part">${two ? `<span class="l">本会${partTime(0)}</span>` : ''}${rsSeg('rs-main', mine?.main)}</div>
-        ${two ? `<div class="rs-part"><span class="l">交流会${partTime(1)}</span>${rsSeg('rs-social', mine?.social)}</div>` : ''}
+        ${two ? `<div class="rs-part"><span class="l">懇親会${partTime(1)}</span>${rsSeg('rs-social', mine?.social)}</div>` : ''}
         <div class="rs-step">③ ひとこと（なくても大丈夫です）</div>
         <input type="text" id="rs-comment" maxlength="100" placeholder="例：少し遅れます" value="${escAttr(mine?.comment || '')}">
         <div style="display:flex;gap:8px;align-items:center">
@@ -490,7 +490,7 @@
           <div><span class="nm">${esc(r.name)}</span>${r.id === myUid() ? ' <span class="me">あなた</span>' : ''}${r.comment ? `<div class="cm">${esc(r.comment)}</div>` : ''}</div>
           ${canEdit(me) && r.id !== myUid() ? `<button class="x" data-rs-del="${escAttr(r.id)}" title="この行を消す">×</button>` : ''}
         </div>`).join('') : '<div style="font-size:13px;color:var(--ink-light)">まだ出欠はありません</div>'}
-      <div class="hint" style="margin-top:10px">${two ? '印は「本会・交流会」の順。' : ''}お名前と出欠は、このページを開いた人に見えます。直せるのは、送ったのと同じスマホ・パソコンからだけです（ほかから直したいときは世話人・リーダーへ）。</div>
+      <div class="hint" style="margin-top:10px">${two ? '印は「本会・懇親会」の順。' : ''}お名前と出欠は、このページを開いた人に見えます。直せるのは、送ったのと同じスマホ・パソコンからだけです（ほかから直したいときは世話人・リーダーへ）。</div>
     </div>`;
   }
   function bindRsvp() {

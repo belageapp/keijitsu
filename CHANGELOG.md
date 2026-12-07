@@ -13,6 +13,7 @@ Firebase（Auth / Firestore / Storage）＋ 静的HTML/JS、GitHub Pages（belag
 - `event.html`（出欠）：フォローMTGは本会・交流会の下に時間（18:30〜19:30／19:30〜21:30）を出す。
 - `constants.js`：`categoryOfType`（in広島でない種別＝③、広島チームの会〔定例会・交流会・ランチ・フォロー・全動員日〕＝①、ほかの広島＝②。登録済みの全件と同じ振り分け）、`typeDefaults`（実績からの初期値）、`RSVP_PART_TIMES`。
 - `guide.html`：「イベントを追加する」を追加。各ページの読み込み版を `?v=1.22.0` に。
+- フォローMTGの後半の呼び名を「交流会」→「懇親会」に統一（USER 2026-12-07）：出欠の欄（懇親会の○△×・人数・注記）、追加の画面のタイトルの初期値「フォローMTG → 懇親会」、`guide.html`。登録済みのイベントのタイトルは変えていない。
 
 ---
 
