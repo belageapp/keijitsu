@@ -134,13 +134,17 @@
       <div style="flex:1"><label>開始日時 <span style="color:var(--red)">*</span></label><input type="datetime-local" id="ee-start"></div>
       <div style="flex:1"><label>終了日時</label><input type="datetime-local" id="ee-end"></div>
     </div>
+    <div class="field" id="ee-social-wrap" style="display:none;gap:10px">
+      <div style="flex:1"><label>🍻 懇親会 開始</label><input type="time" id="ee-social-start"></div>
+      <div style="flex:1"><label>懇親会 終了</label><input type="time" id="ee-social-end"></div>
+    </div>
     <div class="field"><label>開催場所</label><input id="ee-location"></div>
     <div class="field"><label>内容・概要</label><textarea id="ee-desc"></textarea></div>
     <div class="field"><label>役割分担表（GoogleスプレッドシートURL）</label><input id="ee-sheet" placeholder="https://docs.google.com/spreadsheets/..."><div class="hint">「リンクを知っている全員が閲覧可」または「ウェブに公開」で埋め込み表示されます。特定のタブを表示したい場合は、そのタブを開いた状態のURL（末尾 #gid=…）を貼り付けてください。</div></div>
     <div class="field"><label>申込URL（調整さん・経実会申込サイトなど）</label><input id="ee-apply" placeholder="https://chouseisan.com/... または https://keijitsu.shikuminet.jp/events/..."><div class="hint" id="ee-apply-hint">一覧と詳細画面に「申込」ボタンとして表示されます。</div></div>
     <div class="field" id="ee-rsvp-wrap" style="display:none"><label class="chk" style="font-size:13px;font-weight:700"><input type="checkbox" id="ee-rsvp"> このページで出欠を取る（調整さんの代わり）</label><div class="hint">ログインなしで、名前と出欠を入れてもらえます。入れると申込ボタンの代わりに「出欠を入れる」が出ます。</div></div>
     <div class="field"><label class="chk" style="font-size:13px;font-weight:700"><input type="checkbox" id="ee-closed"> 受付を終了する</label><div class="hint">入れると、一覧と詳細画面の申込ボタン・「出欠を入れる」が消え、「受付終了」と出ます。出欠の一覧は見えたままです。</div></div>
-    <div class="field"><label>K-PORTAL 決済URL（本部決済サイト）</label><input id="ee-kportal" placeholder="https://..."><div class="hint">イベントごとの本部決済ページのURL。出欠タブに決済ボタンとして表示されます。</div></div>
+    <div class="field" id="ee-kportal-wrap"><label>K-PORTAL 決済URL（本部決済サイト）</label><input id="ee-kportal" placeholder="https://..."><div class="hint">イベントごとの本部決済ページのURL。出欠タブに決済ボタンとして表示されます。</div></div>
     <div class="field" id="ee-goal-wrap" style="display:none;gap:10px">
       <div style="flex:1"><label>本会 会員目標（人）</label><input type="number" id="ee-goal-mem" min="0"></div>
       <div style="flex:1"><label>本会 ゲスト目標（人）</label><input type="number" id="ee-goal-guest" min="0"></div>
@@ -362,6 +366,7 @@
           </div>` : ''}
         </div>
         <div class="meta-row">🗓 ${fmtDateTime(ev.startAt)}${ev.endAt ? ' 〜 ' + fmtDateTime(ev.endAt).split(') ')[1] : ''}</div>
+        ${socialHtml()}
         ${ev.location ? `<div class="meta-row">📍 ${esc(ev.location)}</div>` : ''}
         ${speakersHtml()}
         ${applyBtnHtml('margin-top:10px')}
@@ -420,6 +425,24 @@
     return `<a href="${escAttr(ev.applyUrl)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm" style="text-decoration:none">📝 申込（${applySiteName(ev.applyUrl)}）↗</a>`;
   }
 
+  // 懇親会の時刻（events.socialStartAt／socialEndAt、フォローMTG。USER 2026-12-07）
+  function hm(ts) {
+    const d = ts?.toDate ? ts.toDate() : (ts ? new Date(ts) : null);
+    return d ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : '';
+  }
+  // 本会・懇親会の時間。イベントに入っている時刻を使い、無ければ決まりの時刻（RSVP_PART_TIMES）
+  function partTimes() {
+    const def = RSVP_PART_TIMES[ev.eventType] || [];
+    const main = ev.startAt && ev.endAt ? `${hm(ev.startAt)}〜${hm(ev.endAt)}` : def[0] || '';
+    const social = ev.socialStartAt ? `${hm(ev.socialStartAt)}〜${ev.socialEndAt ? hm(ev.socialEndAt) : ''}` : def[1] || '';
+    return [main, social];
+  }
+  function socialHtml(style = '') {
+    if (!RSVP_TWO_PARTS.includes(ev.eventType)) return '';
+    const t = partTimes()[1];
+    return t ? `<div class="meta-row" style="${style}">🍻 懇親会 ${t}</div>` : '';
+  }
+
   // 演者（ダッシュボードの「決めること」で確定にした人だけが events.speakers に入る）
   function speakersHtml(style = '') {
     if (!ev.speakers?.length) return '';
@@ -432,7 +455,7 @@
   const RS_MARK = { yes: '○', maybe: '△', no: '×' };
   const RS_LABEL = { yes: '出席', maybe: '未定', no: '欠席' };
   const twoParts = () => RSVP_TWO_PARTS.includes(ev.eventType);
-  const partTime = i => RSVP_PART_TIMES[ev.eventType]?.[i] ? `<br><small style="font-weight:600;color:var(--ink-mid)">${RSVP_PART_TIMES[ev.eventType][i]}</small>` : '';
+  const partTime = i => { const t = partTimes()[i]; return t ? `<br><small style="font-weight:600;color:var(--ink-mid)">${t}</small>` : ''; };
   const myUid = () => DUMMY ? 'd1' : (auth.currentUser?.uid || '');
   // 手元の試し用：localhost で ?dummy を付けると、出欠の欄をダミーの名前で出し、保存しない
   const DUMMY = ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('dummy');
@@ -536,6 +559,7 @@
   function overviewHtml() {
     return `<div class="card sec">
       <div class="meta-row" style="margin-bottom:8px">🗓 ${fmtDateTime(ev.startAt)}${ev.endAt ? ' 〜 ' + fmtDateTime(ev.endAt) : ''}</div>
+      ${socialHtml('margin-bottom:8px')}
       ${ev.location ? `<div class="meta-row" style="margin-bottom:8px">📍 ${esc(ev.location)}</div>` : ''}
       ${speakersHtml('margin-bottom:8px')}
       ${ev.description ? `<div class="desc">${esc(ev.description)}</div>` : '<div style="font-size:13px;color:var(--ink-light)">内容は未入力です</div>'}
@@ -869,6 +893,12 @@
 
   // ── イベント編集 ──
   const evEditModal = document.getElementById('evEditModal');
+  function socialFields(type, date) {
+    const v = id => document.getElementById(id).value;
+    if (!RSVP_TWO_PARTS.includes(type)) return { socialStartAt: null, socialEndAt: null };
+    return { socialStartAt: v('ee-social-start') ? new Date(`${date}T${v('ee-social-start')}`) : null,
+             socialEndAt: v('ee-social-end') ? new Date(`${date}T${v('ee-social-end')}`) : null };
+  }
   function toLocalInput(ts){
     const d = ts?.toDate ? ts.toDate() : (ts ? new Date(ts) : null);
     if (!d) return '';
@@ -889,6 +919,10 @@
     document.getElementById('ee-goal-guest').value = ev.goalMainGuests ?? '';
     document.getElementById('ee-rsvp').checked = !!ev.rsvpOpen;
     document.getElementById('ee-closed').checked = !!ev.applyClosed;
+    // 懇親会の時刻：入っていなければ、フォローMTGの決まりの時刻（19:30〜21:30）を入れておく
+    const [ss, se] = (RSVP_PART_TIMES[ev.eventType]?.[1] || '').split('〜');
+    document.getElementById('ee-social-start').value = ev.socialStartAt ? hm(ev.socialStartAt) : (ss || '');
+    document.getElementById('ee-social-end').value = ev.socialEndAt ? hm(ev.socialEndAt) : (se || '');
     toggleEeGoal();
     evEditModal.classList.add('open');
   }
@@ -896,6 +930,9 @@
     const on = MOBILIZATION_TYPES.includes(document.getElementById('ee-type').value);
     document.getElementById('ee-goal-wrap').style.display = on ? 'flex' : 'none';
     document.getElementById('ee-rsvp-wrap').style.display = RSVP_TYPES.includes(document.getElementById('ee-type').value) || ev.rsvpOpen ? 'block' : 'none';
+    // ランチMTG・フォローMTGは K-PORTAL を使わないので、決済URLの欄を出さない（USER 2026-12-07）
+    document.getElementById('ee-kportal-wrap').style.display = RSVP_TYPES.includes(document.getElementById('ee-type').value) ? 'none' : 'block';
+    document.getElementById('ee-social-wrap').style.display = RSVP_TWO_PARTS.includes(document.getElementById('ee-type').value) ? 'flex' : 'none';
   }
   document.getElementById('ee-type').onchange = toggleEeGoal;
   document.getElementById('eeCancel').onclick = () => evEditModal.classList.remove('open');
@@ -921,6 +958,8 @@
         goalMainGuests: parseInt(document.getElementById('ee-goal-guest').value) || 0,
         rsvpOpen: document.getElementById('ee-rsvp').checked,
         applyClosed: document.getElementById('ee-closed').checked,
+        // 懇親会の時刻は開始日時と同じ日に（フォローMTGだけ）
+        ...socialFields(document.getElementById('ee-type').value, startStr.slice(0, 10)),
         updatedAt: serverTimestamp(),
       };
       await updateDoc(doc(db, 'events', eventId), upd);

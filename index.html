@@ -136,13 +136,17 @@
       <div style="flex:1;min-width:90px"><label>開始</label><input type="time" id="ev-start"></div>
       <div style="flex:1;min-width:90px"><label>終了</label><input type="time" id="ev-end"></div>
     </div>
+    <div class="field" id="ev-social-wrap" style="display:none;gap:10px;flex-wrap:wrap">
+      <div style="flex:1.4;min-width:140px;align-self:flex-end;font-size:13px;font-weight:700;padding-bottom:10px">🍻 懇親会</div>
+      <div style="flex:1;min-width:90px"><label>開始</label><input type="time" id="ev-social-start"></div>
+      <div style="flex:1;min-width:90px"><label>終了</label><input type="time" id="ev-social-end"></div>
+    </div>
     <div class="field"><label>タイトル</label><input id="ev-title" placeholder="種別を選ぶと入ります"></div>
     <div class="field"><label>開催場所</label><input id="ev-location" placeholder="例：〇〇会館 3F"></div>
     <div class="field"><label>内容・概要</label><textarea id="ev-desc" placeholder="イベントの内容を入力"></textarea></div>
     <div class="field"><label>役割分担表（GoogleスプレッドシートURL）</label><input id="ev-sheet" placeholder="https://docs.google.com/spreadsheets/..."><div class="hint">「リンクを知っている全員が閲覧可」または「ウェブに公開」で詳細画面に埋め込み表示されます。特定のタブを表示したい場合は、そのタブを開いた状態のURL（末尾 #gid=…）を貼り付けてください。</div></div>
     <div class="field"><label>申込URL（調整さん・経実会申込サイトなど）</label><input id="ev-apply" placeholder="https://chouseisan.com/... または https://keijitsu.shikuminet.jp/events/..."><div class="hint" id="ev-apply-hint">一覧と詳細画面に「申込」ボタンとして表示されます。</div></div>
     <div class="field" id="ev-rsvp-wrap" style="display:none"><label class="chk" style="font-size:13px;font-weight:700"><input type="checkbox" id="ev-rsvp"> このページで出欠を取る（調整さんの代わり）</label><div class="hint">ログインなしで、名前と出欠を入れてもらえます。入れると申込ボタンの代わりに「出欠を入れる」が出ます。</div></div>
-    <div class="field"><label>K-PORTAL 決済URL（本部決済サイト）</label><input id="ev-kportal" placeholder="https://..."><div class="hint">イベントごとの本部決済ページのURL。詳細画面に決済ボタンとして表示されます。</div></div>
     <div class="field" id="ev-goal-wrap" style="display:none;gap:10px">
       <div style="flex:1"><label>本会 会員目標（人）</label><input type="number" id="ev-goal-mem" min="0" placeholder="例：40"></div>
       <div style="flex:1"><label>本会 ゲスト目標（人）</label><input type="number" id="ev-goal-guest" min="0" placeholder="例：10"></div>
@@ -161,7 +165,7 @@
     from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
   import { db } from './firebase-config.js';
   import { optionalAuth, renderTopbar, canEdit } from './auth.js?v=1.22.0';
-  import { EVENT_TYPES, eventTypeBadge, MOBILIZATION_TYPES, eventTypeOptionsInner, HQ_EVENTS_URL, applySiteName, FEATURES, RSVP_TYPES, categoryOfType, typeDefaults } from './constants.js?v=1.22.0';
+  import { EVENT_TYPES, eventTypeBadge, MOBILIZATION_TYPES, HQ_EVENTS_URL, applySiteName, FEATURES, RSVP_TYPES, RSVP_TWO_PARTS, RSVP_PART_TIMES, categoryOfType, typeDefaults } from './constants.js?v=1.22.0';
 
   let me = null;
   let allEvents = [];
@@ -175,8 +179,9 @@
   let evKw = '';
 
   // 種別セレクトを構築（モーダル用・絞り込み用）
+  // 追加で選べる種別は広島の種別だけ（全国・オンラインの回は K-PORTAL から自動で入る、USER 2026-12-07）
   document.getElementById('ev-type').innerHTML =
-    '<option value="">（未設定）</option>' + eventTypeOptionsInner();
+    '<option value="">（選んでください）</option>' + EVENT_TYPES.filter(t => t.endsWith('in広島')).map(t => `<option value="${t}">${t}</option>`).join('');
   // 絞り込みの種別は、選んでいる地域の種別だけ（広島＝「in広島」の種別、その他＝実際に登録されている全国・オンラインの種別）
   function buildTypeFilter() {
     const hiro = EVENT_TYPES.filter(t => t.endsWith('in広島'));
@@ -462,7 +467,7 @@
   const F = id => document.getElementById(id);
   let autoVals = {};   // 種別から入れた値。人が書き換えた欄は、種別を変えても上書きしない
   function openModal() {
-    ['ev-type', 'ev-date', 'ev-start', 'ev-end', 'ev-title', 'ev-location', 'ev-desc', 'ev-sheet', 'ev-apply', 'ev-kportal', 'ev-goal-mem', 'ev-goal-guest'].forEach(id => F(id).value = '');
+    ['ev-type', 'ev-date', 'ev-start', 'ev-end', 'ev-title', 'ev-location', 'ev-desc', 'ev-sheet', 'ev-apply', 'ev-social-start', 'ev-social-end', 'ev-goal-mem', 'ev-goal-guest'].forEach(id => F(id).value = '');
     F('ev-rsvp').checked = false;
     autoVals = {};
     onTypeChange();
@@ -475,6 +480,18 @@
       const el = F(id);
       if (!el.value || el.value === autoVals[id]) { el.value = d[k]; autoVals[id] = d[k]; }
     });
+    // フォローMTGは懇親会の時刻も（初期値 19:30〜21:30）
+    const two = RSVP_TWO_PARTS.includes(type);
+    F('ev-social-wrap').style.display = two ? 'flex' : 'none';
+    const [ss, se] = (RSVP_PART_TIMES[type]?.[1] || '').split('〜');
+    [['ev-social-start', ss || ''], ['ev-social-end', se || '']].forEach(([id, v]) => {
+      const el = F(id);
+      if (!el.value || el.value === autoVals[id]) { el.value = two ? v : ''; autoVals[id] = el.value; }
+    });
+    // ランチ・フォロー以外の広島の種別は、K-PORTAL に載ると申込URLに毎朝8:00に自動で入る（keijitsu-sync の kportal_sync.py の KP_MATCH）
+    if (FEATURES.apply) F('ev-apply-hint').textContent = type && !RSVP_TYPES.includes(type)
+      ? 'K-PORTAL に載ると、毎朝8:00に自動で入ります（空のままで大丈夫です）。'
+      : '一覧と詳細画面に「申込」ボタンとして表示されます。';
     const rsvp = RSVP_TYPES.includes(type);
     F('ev-rsvp-wrap').style.display = rsvp ? 'block' : 'none';
     F('ev-rsvp').checked = rsvp;   // ランチMTG・フォローMTGは、最初からこのページで出欠を取る
@@ -498,10 +515,11 @@
       description: F('ev-desc').value.trim(),
       roleSheetUrl: F('ev-sheet').value.trim(),
       applyUrl: F('ev-apply').value.trim(),
-      kportalUrl: F('ev-kportal').value.trim(),
       goalMainMembers: parseInt(F('ev-goal-mem').value) || 0,
       goalMainGuests: parseInt(F('ev-goal-guest').value) || 0,
       rsvpOpen: RSVP_TYPES.includes(type) && F('ev-rsvp').checked,
+      socialStartAt: RSVP_TWO_PARTS.includes(type) && F('ev-social-start').value ? new Date(`${date}T${F('ev-social-start').value}`) : null,
+      socialEndAt: RSVP_TWO_PARTS.includes(type) && F('ev-social-end').value ? new Date(`${date}T${F('ev-social-end').value}`) : null,
       updatedAt: serverTimestamp(),
     };
     const btn = document.getElementById('evSave');
